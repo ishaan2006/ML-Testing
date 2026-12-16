@@ -447,7 +447,6 @@ def fit_all_contracts(
             obs_noise_std=obs_noise_std,
         )
 
-    # Short 2-hop compositional polish so export(spec_i) -> import(spec_j) stays contractive
     states = task.all_states(device)
     perm = torch.randperm(states.size(0), device=device)
     tr_states = states[perm[:192]]
@@ -902,7 +901,6 @@ def evaluate_dag_and_replacement(
         b23 = bridges[(2, 3)]
 
         if contracts is not None:
-            # Shared contract frame U = U_r0 (+) U_r1 enables exact zero-shot fan-in merge
             u_after_0 = contracts[0].export_contract(z0)
             u_left = contracts[1].export_contract(specialists[1].transition(contracts[1].import_contract(u_after_0)))
             u_right = contracts[2].export_contract(specialists[2].transition(contracts[2].import_contract(u_after_0)))
@@ -927,7 +925,6 @@ def evaluate_dag_and_replacement(
         dag_pred = specialists[3].decode(specialists[3].transition(z_in_3))
         dag_diamond_acc = float((dag_pred == s_final).all(dim=-1).float().mean().item())
 
-    # Zero-shot module replacement: train fresh op0_new with new random basis
     op0_new, _, _ = train_or_load_specialist(
         ckpt_dir=ckpt_dir,
         task=task,
