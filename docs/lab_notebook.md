@@ -76,3 +76,13 @@
   - `NB136` (`shuffle_zero_audit`): drops `affine_iit` to `0.006` at `d32` (chance), confirming causal message dependence.
   - `NB096` (`discrete_vq`, 1 byte): collapses (`0.003` at `d32`, `0.014` IIA) due to unanchored codebook collapse without commitment loss.
 - **Harness Audit Note:** In `v0.2.0`, `NB003/004/005/011`, `NB006/009/037`, `NB008/019/038/073/074/075/095/109`, and `NB135/137/138` routed to shared bridge branches; patched in `v0.3.0` to execute distinct controls (`same_checkpoint`, `synthetic_rotation`, `channel_permutation`, `shared_encoder`, `shared_looped`, `read_tolerance`, `roundtrip_aba`, `teacher_forced_cmp`, and VQ commitment loss).
+
+---
+
+## Entry 004 — 2026-12-16 — `P0_controls_v2`: Exposure Gap, Read Tolerance & Hybrid VQ Commitment
+
+- **Archive:** `results/P0_controls_v2/report.md` (`0` freeze violations).
+- **Key Outcomes:**
+  - `NB075` (`teacher_forced_cmp` on `ridge`): **`1.000` through `d64`** vs. `0.493` at `d32` (`0.097` at `d64`) free-running (`NB019`), isolating compounding exposure drift as the sole driver of multi-hop decay.
+  - `NB073` (`read_tolerance`, $\sigma=0.15$ noise): drops `ridge` to `0.204` at `d32` and `0.056` at `d64` (**H3**).
+  - `NB100` (`hybrid_residual`, `33` bytes): reaches **`0.971 [0.963, 0.979]` IIA** and **`0.984` Non-Descendant Preservation** at ~8× lower bandwidth than `256`-byte continuous bridges, though random VQ codebook initialization still causes free-running drift (`0.005` at `d32`).

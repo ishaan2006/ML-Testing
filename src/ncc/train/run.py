@@ -265,6 +265,7 @@ class NeuralBridge(nn.Module):
             dists = torch.cdist(h, self.codebook)
             idx = dists.argmin(dim=-1)
             q = F.embedding(idx, self.codebook)
+            self._last_vq_loss = F.mse_loss(h.detach(), q) + 0.25 * F.mse_loss(h, q.detach())
             q_st = h + (q - h).detach()
             if bt == "hybrid_residual":
                 res = self.res_up(torch.tanh(self.res_proj(h - q.detach())))
@@ -441,6 +442,12 @@ def fit_bridge(
                 + 0.5 * F.mse_loss(z_clean_proj, z_dst_canonical)
                 + 0.2 * F.mse_loss(z_twice, z_clean_proj.detach())
             )
+        elif bt in ("discrete_vq", "discrete_reset", "hybrid_residual"):
+            loss_iit, loss_nonint = _symmetric_iit_loss(
+                bridge, receiver, task, op_b, z_src, inter_states, l0, l1
+            )
+            vq_reg = getattr(bridge, "_last_vq_loss", 0.0)
+            loss = loss_task + 1.0 * loss_geom + 0.5 * loss_iit + 0.25 * loss_nonint + 1.0 * vq_reg
         else:
             loss = loss_task + 0.5 * loss_geom
 
@@ -523,12 +530,16 @@ def evaluate_system(
             if step_idx > 0:
                 prev_op = op_seq[step_idx - 1]
                 bridge = bridges[(prev_op, op_id)]
-                if bridge.bridge_type == "symbolic_oracle":
+                if bridge.bridge_type == "symbolic_oracle" or control == "teacher_forced_cmp":
                     decoded_prev = specialists[prev_op].decode(z)
                     z = spec.encode(decoded_prev)
                 else:
                     z = bridge(z)
-                    if control == "shuffle_zero_audit":
+                    if control == "roundtrip_aba" and (op_id, prev_op) in bridges:
+                        z = bridges[(prev_op, op_id)](bridges[(op_id, prev_op)](z))
+                    elif control == "read_tolerance":
+                        z = z + 0.15 * torch.randn_like(z)
+                    elif control == "shuffle_zero_audit":
                         z = z[torch.randperm(z.size(0), device=device)]
 
             z = spec.transition(z)
@@ -637,7 +648,8 @@ def main() -> None:
     atomic_accs: list[float] = []
 
     for op_id in range(num_ops):
-        op_seed = cfg["seed"] + op_id * 17
+        # NB006 same_checkpoint uses identical base seed across ops for positive control
+        op_seed = cfg["seed"] if cfg["control"] == "same_checkpoint" else (cfg["seed"] + op_id * 17)
         spec, h_before, acc = train_or_load_specialist(
             ckpt_dir=args.ckpt_dir,
             task=task,

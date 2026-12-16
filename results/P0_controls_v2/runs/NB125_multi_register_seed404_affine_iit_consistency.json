@@ -1,0 +1,54 @@
+{
+  "run_id": "NB125_multi_register_seed404_affine_iit_consistency",
+  "experiment_id": "NB125",
+  "priority": "P0",
+  "control": "chain_128",
+  "code_commit": "6b34cd8",
+  "dataset_manifest_hash": "a8cc3bb765d01b5634b351dbd397fe7159cc8c8c210c2769185324d2a66cebeb",
+  "module_hashes_before": [
+    "ff3ee2d5bc57f7910ccb04fc90e693d52100e75d2801b2ef7a131eb7f886fd53",
+    "0742b590c6872588335c39b53d5a0a71e282706cb380d3d5d6cae6ade88267ac",
+    "5dc72acaa6d4efdaed3717cec9d21195cf6da9e197f1ce5a799f2566a15fce9f",
+    "b343d8ddf4c92fc435377f02d556274b4ff6fe4f8cf2326f8d8cf81c664d5a06"
+  ],
+  "module_hashes_after": [
+    "ff3ee2d5bc57f7910ccb04fc90e693d52100e75d2801b2ef7a131eb7f886fd53",
+    "0742b590c6872588335c39b53d5a0a71e282706cb380d3d5d6cae6ade88267ac",
+    "5dc72acaa6d4efdaed3717cec9d21195cf6da9e197f1ce5a799f2566a15fce9f",
+    "b343d8ddf4c92fc435377f02d556274b4ff6fe4f8cf2326f8d8cf81c664d5a06"
+  ],
+  "bridge_type": "affine_iit_consistency",
+  "train_depth": 2,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.414062,
+  "all_step_accuracy": 0.21875,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.99609375,
+    "16": 0.89453125,
+    "32": 0.4140625,
+    "64": 0.0859375,
+    "128": 0.0625
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.99609375,
+    "16": 0.82421875,
+    "32": 0.21875,
+    "64": 0.0078125,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.996094,
+  "iia_r0": 0.992188,
+  "iia_r1": 1.0,
+  "non_descendant_preservation": 0.998047,
+  "bypass_shortcut_accuracy": 0.011719,
+  "message_bytes": 256,
+  "elapsed_seconds": 25.4832,
+  "peak_vram_bytes": 20884480
+}
