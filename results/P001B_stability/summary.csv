@@ -1,0 +1,7 @@
+experiment_id,bridge_type,control,n_seeds,depth1_mean,depth8_mean,depth16_mean,depth32_mean,depth32_ci_lo,depth32_ci_hi,depth64_mean,iia_mean,iia_ci_lo,iia_ci_hi,non_desc_mean,bypass_acc_mean,message_bytes
+P001B_AFFINE_IIT,affine_iit,none,3,1.0,0.9922,0.8216,0.3763,0.3242,0.4258,0.0833,0.9987,0.9961,1.0,1.0,0.0013,256
+P001B_AFFINE_IIT_CONS,affine_iit_consistency,none,3,1.0,0.9974,0.9076,0.4167,0.3594,0.4688,0.1029,0.9987,0.998,1.0,0.9993,0.0,256
+P001B_HYBRID_RES,hybrid_residual,none,3,1.0,0.0169,0.0026,0.0052,0.0,0.0078,0.0052,0.1068,0.0801,0.1289,0.3047,0.0039,33
+P001B_MLP_IIT_D2,iit_depth2,none,3,1.0,0.9648,0.5039,0.0781,0.0664,0.0938,0.0638,0.9987,0.998,1.0,1.0,0.0026,256
+P001B_MLP_IIT_SYM,iit_noninterference,none,3,1.0,0.9023,0.3333,0.0755,0.0703,0.082,0.0664,0.9993,0.998,1.0,1.0,0.0026,256
+P001B_RIDGE,ridge,none,3,1.0,1.0,0.9596,0.5026,0.4609,0.5234,0.0977,0.1113,0.0625,0.1406,0.3359,0.0,256

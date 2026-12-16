@@ -21,3 +21,15 @@
 ## Entry 002 — 2026-12-16 — Follow-Up `P001B`: Symmetric Affine-IIT & Consistency Projection
 
 - **Hypothesis:** Combining `ridge` warm-start + Gram isometry regularization with symmetric `r0`+`r1` IIT losses (`affine_iit`), plus idempotent consistency projection (`affine_iit_consistency`), will preserve `~1.000` symmetric IIA while pushing continuous rollout accuracy past `ridge` at `d16`–`d64`.
+# NCC / IPNI Experiment Summary (P001B_stability)
+
+- **Freeze violations detected:** 0
+
+| Exp ID | Bridge | Control | Seeds | d1 | d8 | d16 | Depth-32 Acc (95% CI) | d64 | IIA (95% CI) | Non-Desc Pres | Bypass Acc | Bytes |
+|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---:|---:|
+| P001B_AFFINE_IIT | `affine_iit` | `none` | 3 | 1.000 | 0.992 | 0.822 | 0.376 [0.324, 0.426] | 0.083 | 0.999 [0.996, 1.000] | 1.000 | 0.001 | 256 |
+| P001B_AFFINE_IIT_CONS | `affine_iit_consistency` | `none` | 3 | 1.000 | 0.997 | 0.908 | 0.417 [0.359, 0.469] | 0.103 | 0.999 [0.998, 1.000] | 0.999 | 0.000 | 256 |
+| P001B_HYBRID_RES | `hybrid_residual` | `none` | 3 | 1.000 | 0.017 | 0.003 | 0.005 [0.000, 0.008] | 0.005 | 0.107 [0.080, 0.129] | 0.305 | 0.004 | 33 |
+| P001B_MLP_IIT_D2 | `iit_depth2` | `none` | 3 | 1.000 | 0.965 | 0.504 | 0.078 [0.066, 0.094] | 0.064 | 0.999 [0.998, 1.000] | 1.000 | 0.003 | 256 |
+| P001B_MLP_IIT_SYM | `iit_noninterference` | `none` | 3 | 1.000 | 0.902 | 0.333 | 0.076 [0.070, 0.082] | 0.066 | 0.999 [0.998, 1.000] | 1.000 | 0.003 | 256 |
+| P001B_RIDGE | `ridge` | `none` | 3 | 1.000 | 1.000 | 0.960 | 0.503 [0.461, 0.523] | 0.098 | 0.111 [0.062, 0.141] | 0.336 | 0.000 | 256 |

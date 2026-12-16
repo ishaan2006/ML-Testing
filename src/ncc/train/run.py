@@ -55,8 +55,7 @@ def freeze_module(module: nn.Module) -> str:
 class TwoRegisterTask:
     """
     2-register abstract state x = (r0, r1) in {0..15}^2 (256 canonical states).
-    Each operation modifies one register while leaving the other untouched,
-    enabling exact causal localization (IIA) and non-descendant preservation tests.
+    Operations 0,1 mutate r0 (preserving r1); operations 2,3 mutate r1 (preserving r0).
     """
 
     NUM_VALUES = 16
@@ -146,7 +145,6 @@ def train_or_load_specialist(
     device: torch.device,
     steps: int = 800,
 ) -> tuple[Specialist, str, float]:
-    """Train specialist on atomic transitions (or load cached checkpoint) and freeze."""
     ckpt_dir.mkdir(parents=True, exist_ok=True)
     ckpt_path = ckpt_dir / f"spec_{task.task_family}_op{op_id:02d}_d{latent_dim}_s{seed:03d}.pt"
 
@@ -202,13 +200,28 @@ class NeuralBridge(nn.Module):
             for p in lin.parameters():
                 p.requires_grad_(False)
             self.net = lin
-        elif bridge_type in ("ridge", "procrustes", "functional_kl", "functional_stitch"):
+        elif bridge_type in ("ridge", "procrustes", "functional_kl", "functional_stitch", "affine_iit"):
             self.net = nn.Linear(latent_dim, latent_dim)
+        elif bridge_type == "affine_iit_consistency":
+            self.net = nn.Linear(latent_dim, latent_dim)
+            self.projector = nn.Sequential(
+                nn.Linear(latent_dim, latent_dim),
+                nn.Tanh(),
+                nn.Linear(latent_dim, latent_dim),
+            )
         elif bridge_type == "relative_anchor":
             self.register_buffer("anchors_src", torch.randn(32, latent_dim))
             self.register_buffer("anchors_dst", torch.randn(32, latent_dim))
             self.proj = nn.Linear(32, latent_dim)
-        elif bridge_type in ("mlp_stitcher", "invariance_aware", "iit_causal", "iit_noninterference", "wait_cs_bridge", "shared_hub_iit"):
+        elif bridge_type in (
+            "mlp_stitcher",
+            "invariance_aware",
+            "iit_causal",
+            "iit_noninterference",
+            "iit_depth2",
+            "wait_cs_bridge",
+            "shared_hub_iit",
+        ):
             self.net = nn.Sequential(
                 nn.Linear(latent_dim, latent_dim),
                 nn.GELU(),
@@ -240,9 +253,9 @@ class NeuralBridge(nn.Module):
             a_norm = F.normalize(self.anchors_src, dim=-1)
             rel = z_norm @ a_norm.T
             return self.proj(rel)
-        if bt in ("denoising_projector", "consistency_projector"):
+        if bt in ("denoising_projector", "consistency_projector", "affine_iit_consistency"):
             h = self.net(z)
-            return h + 0.5 * self.projector(h)
+            return h + 0.25 * self.projector(h)
         if bt in ("discrete_vq", "discrete_reset", "hybrid_residual"):
             h = self.enc(z)
             dists = torch.cdist(h, self.codebook)
@@ -264,6 +277,39 @@ class NeuralBridge(nn.Module):
         if bt == "int8_quantized":
             return self.latent_dim * 1
         return self.latent_dim * 4
+
+
+def _symmetric_iit_loss(
+    bridge: NeuralBridge,
+    receiver: Specialist,
+    task: TwoRegisterTask,
+    op_b: int,
+    z_src: torch.Tensor,
+    inter_states: torch.Tensor,
+    clean_l0: torch.Tensor,
+    clean_l1: torch.Tensor,
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Symmetric counterfactual donor swaps on BOTH r0 (:half) and r1 (half:)."""
+    device = z_src.device
+    half = bridge.latent_dim // 2
+
+    donor0_idx = torch.randperm(z_src.size(0), device=device)
+    cf0_inter = torch.stack([inter_states[donor0_idx, 0], inter_states[:, 1]], dim=-1)
+    cf0_target = task.apply_op(cf0_inter, op_b)
+    z_cf0 = torch.cat([z_src[donor0_idx, :half], z_src[:, half:]], dim=-1)
+    cf0_l0, cf0_l1 = receiver.decode_logits(receiver.transition(bridge(z_cf0)))
+    loss_iit_0 = F.cross_entropy(cf0_l0, cf0_target[:, 0]) + F.cross_entropy(cf0_l1, cf0_target[:, 1])
+    nonint_1 = F.kl_div(F.log_softmax(cf0_l1, dim=-1), F.softmax(clean_l1.detach(), dim=-1), reduction="batchmean")
+
+    donor1_idx = torch.randperm(z_src.size(0), device=device)
+    cf1_inter = torch.stack([inter_states[:, 0], inter_states[donor1_idx, 1]], dim=-1)
+    cf1_target = task.apply_op(cf1_inter, op_b)
+    z_cf1 = torch.cat([z_src[:, :half], z_src[donor1_idx, half:]], dim=-1)
+    cf1_l0, cf1_l1 = receiver.decode_logits(receiver.transition(bridge(z_cf1)))
+    loss_iit_1 = F.cross_entropy(cf1_l0, cf1_target[:, 0]) + F.cross_entropy(cf1_l1, cf1_target[:, 1])
+    nonint_0 = F.kl_div(F.log_softmax(cf1_l0, dim=-1), F.softmax(clean_l0.detach(), dim=-1), reduction="batchmean")
+
+    return 0.5 * (loss_iit_0 + loss_iit_1), 0.5 * (nonint_0 + nonint_1)
 
 
 def fit_bridge(
@@ -316,11 +362,21 @@ def fit_bridge(
             bridge.anchors_src.copy_(z_src[:32])
             bridge.anchors_dst.copy_(z_dst_canonical[:32])
 
+    if bt in ("affine_iit", "affine_iit_consistency"):
+        with torch.no_grad():
+            ones = torch.ones(z_src.size(0), 1, device=device)
+            X = torch.cat([z_src, ones], dim=-1)
+            reg = 1e-2 * torch.eye(X.size(1), device=device)
+            reg[-1, -1] = 0.0
+            W = torch.linalg.solve(X.T @ X + reg, X.T @ z_dst_canonical)
+            bridge.net.weight.copy_(W[:-1].T)
+            bridge.net.bias.copy_(W[-1])
+
     trainable = [p for p in bridge.parameters() if p.requires_grad]
     if not trainable:
         return
 
-    optimizer = torch.optim.AdamW(trainable, lr=3e-3, weight_decay=1e-4)
+    optimizer = torch.optim.AdamW(trainable, lr=2e-3, weight_decay=1e-3)
     target_after_b = task.apply_op(inter_states, op_b)
 
     bridge.train()
@@ -337,29 +393,43 @@ def fit_bridge(
             noisy = z_src + 0.05 * torch.randn_like(z_src)
             loss = loss_task + 0.2 * F.mse_loss(bridge(noisy), z_mapped)
         elif bt in ("iit_causal", "iit_noninterference", "shared_hub_iit", "wait_cs_bridge"):
-            donor_idx = torch.randperm(train_states.size(0), device=device)
-            donor_inter = inter_states[donor_idx]
-            donor_z_src = z_src[donor_idx]
-
-            cf_inter = torch.stack([donor_inter[:, 0], inter_states[:, 1]], dim=-1)
-            cf_target = task.apply_op(cf_inter, op_b)
-
-            half = bridge.latent_dim // 2
-            z_src_cf = torch.cat([donor_z_src[:, :half], z_src[:, half:]], dim=-1)
-            z_mapped_cf = bridge(z_src_cf)
-            cf_l0, cf_l1 = receiver.decode_logits(receiver.transition(z_mapped_cf))
-
-            loss_iit = F.cross_entropy(cf_l0, cf_target[:, 0]) + F.cross_entropy(cf_l1, cf_target[:, 1])
-            loss_nonint = F.kl_div(
-                F.log_softmax(cf_l1, dim=-1),
-                F.softmax(l1.detach(), dim=-1),
-                reduction="batchmean",
+            loss_iit, loss_nonint = _symmetric_iit_loss(
+                bridge, receiver, task, op_b, z_src, inter_states, l0, l1
             )
             loss = loss_task + 0.5 * loss_geom + 1.0 * loss_iit + 0.5 * loss_nonint
+        elif bt == "iit_depth2":
+            loss_iit, loss_nonint = _symmetric_iit_loss(
+                bridge, receiver, task, op_b, z_src, inter_states, l0, l1
+            )
+            noisy_src = z_src + 0.12 * torch.randn_like(z_src)
+            z_mapped_noisy = bridge(noisy_src)
+            nl0, nl1 = receiver.decode_logits(receiver.transition(z_mapped_noisy))
+            loss_d2 = (
+                F.cross_entropy(nl0, target_after_b[:, 0])
+                + F.cross_entropy(nl1, target_after_b[:, 1])
+                + F.mse_loss(z_mapped_noisy, z_dst_canonical)
+            )
+            loss = loss_task + 0.5 * loss_geom + 1.0 * loss_iit + 0.5 * loss_nonint + 0.5 * loss_d2
+        elif bt == "affine_iit":
+            loss_iit, loss_nonint = _symmetric_iit_loss(
+                bridge, receiver, task, op_b, z_src, inter_states, l0, l1
+            )
+            W_lin = bridge.net.weight
+            gram_pen = F.mse_loss(W_lin @ W_lin.T, torch.eye(bridge.latent_dim, device=device))
+            loss = loss_task + 1.0 * loss_geom + 1.0 * loss_iit + 0.5 * loss_nonint + 0.05 * gram_pen
+        elif bt == "affine_iit_consistency":
+            loss_iit, loss_nonint = _symmetric_iit_loss(
+                bridge, receiver, task, op_b, z_src, inter_states, l0, l1
+            )
+            noisy = z_src + 0.15 * torch.randn_like(z_src)
+            z_clean_proj = bridge(noisy)
+            z_twice = z_clean_proj + 0.25 * bridge.projector(z_clean_proj)
+            loss_cons = F.mse_loss(z_clean_proj, z_dst_canonical) + 0.25 * F.mse_loss(z_twice, z_clean_proj.detach())
+            loss = loss_task + 1.0 * loss_geom + 1.0 * loss_iit + 0.5 * loss_nonint + 0.5 * loss_cons
         elif bt in ("denoising_projector", "consistency_projector"):
             noisy = z_src + 0.15 * torch.randn_like(z_src)
             z_clean_proj = bridge(noisy)
-            z_twice = z_clean_proj + 0.5 * bridge.projector(z_clean_proj)
+            z_twice = z_clean_proj + 0.25 * bridge.projector(z_clean_proj)
             loss = (
                 loss_task
                 + 0.5 * loss_geom
@@ -373,6 +443,48 @@ def fit_bridge(
         loss.backward()
         optimizer.step()
     bridge.eval()
+
+
+@torch.no_grad()
+def _eval_pair_iia(
+    specialists: list[Specialist],
+    bridges: dict[tuple[int, int], NeuralBridge],
+    task: TwoRegisterTask,
+    states: torch.Tensor,
+    op_a: int,
+    op_b: int,
+    intervene_reg: int,
+) -> tuple[float, float]:
+    device = states.device
+    bridge_ab = bridges[(op_a, op_b)]
+    inter_base = task.apply_op(states, op_a)
+    z_a_base = specialists[op_a].transition(specialists[op_a].encode(states))
+
+    donor_perm = torch.roll(torch.arange(states.size(0), device=device), shifts=17)
+    inter_donor = inter_base[donor_perm]
+    z_a_donor = z_a_base[donor_perm]
+
+    half = bridge_ab.latent_dim // 2
+    if intervene_reg == 0:
+        cf_inter = torch.stack([inter_donor[:, 0], inter_base[:, 1]], dim=-1)
+        z_a_patched = torch.cat([z_a_donor[:, :half], z_a_base[:, half:]], dim=-1)
+        untouched_reg = 1
+    else:
+        cf_inter = torch.stack([inter_base[:, 0], inter_donor[:, 1]], dim=-1)
+        z_a_patched = torch.cat([z_a_base[:, :half], z_a_donor[:, half:]], dim=-1)
+        untouched_reg = 0
+
+    cf_expected = task.apply_op(cf_inter, op_b)
+    if bridge_ab.bridge_type == "symbolic_oracle":
+        z_b_in = specialists[op_b].encode(cf_inter)
+    else:
+        z_b_in = bridge_ab(z_a_patched)
+
+    cf_pred = specialists[op_b].decode(specialists[op_b].transition(z_b_in))
+    iia = float((cf_pred == cf_expected).all(dim=-1).float().mean().item())
+    clean_out = task.apply_op(inter_base, op_b)
+    non_desc = float((cf_pred[:, untouched_reg] == clean_out[:, untouched_reg]).float().mean().item())
+    return iia, non_desc
 
 
 @torch.no_grad()
@@ -421,28 +533,19 @@ def evaluate_system(
         depth_all_step_acc[depth] = float(all_steps_ok.float().mean().item())
 
     op_a, op_b = 0, (2 % num_ops)
+    iia_r0, nd_r0 = _eval_pair_iia(specialists, bridges, task, states, op_a, op_b, intervene_reg=0)
+    if (op_b, op_a) in bridges:
+        iia_r1, nd_r1 = _eval_pair_iia(specialists, bridges, task, states, op_b, op_a, intervene_reg=1)
+        iia = 0.5 * (iia_r0 + iia_r1)
+        non_desc_pres = 0.5 * (nd_r0 + nd_r1)
+    else:
+        iia_r1, nd_r1 = iia_r0, nd_r0
+        iia, non_desc_pres = iia_r0, nd_r0
+
     bridge_ab = bridges[(op_a, op_b)]
     inter_base = task.apply_op(states, op_a)
     z_a_base = specialists[op_a].transition(specialists[op_a].encode(states))
-
-    donor_perm = torch.roll(torch.arange(states.size(0), device=device), shifts=17)
-    inter_donor = inter_base[donor_perm]
-    z_a_donor = z_a_base[donor_perm]
-
-    cf_inter = torch.stack([inter_donor[:, 0], inter_base[:, 1]], dim=-1)
-    cf_expected = task.apply_op(cf_inter, op_b)
-
-    if bridge_ab.bridge_type == "symbolic_oracle":
-        z_b_in = specialists[op_b].encode(cf_inter)
-    else:
-        half = bridge_ab.latent_dim // 2
-        z_a_patched = torch.cat([z_a_donor[:, :half], z_a_base[:, half:]], dim=-1)
-        z_b_in = bridge_ab(z_a_patched)
-
-    cf_pred = specialists[op_b].decode(specialists[op_b].transition(z_b_in))
-    iia = float((cf_pred == cf_expected).all(dim=-1).float().mean().item())
     clean_out = task.apply_op(inter_base, op_b)
-    non_desc_pres = float((cf_pred[:, 1] == clean_out[:, 1]).float().mean().item())
 
     rand_spec = Specialist(latent_dim=specialists[0].latent_dim).to(device)
     rand_spec.eval()
@@ -454,6 +557,8 @@ def evaluate_system(
         "depth_final_acc": depth_final_acc,
         "depth_all_step_acc": depth_all_step_acc,
         "interchange_accuracy": iia,
+        "iia_r0": iia_r0,
+        "iia_r1": iia_r1,
         "non_descendant_preservation": non_desc_pres,
         "bypass_shortcut_accuracy": bypass_acc,
         "message_bytes": bridge_ab.message_bytes(),
@@ -541,6 +646,7 @@ def main() -> None:
 
     pairs_needed = {(op_a, (op_a + 1) % num_ops) for op_a in range(num_ops)}
     pairs_needed.add((0, 2 % num_ops))
+    pairs_needed.add((2 % num_ops, 0))
 
     bridges: dict[tuple[int, int], NeuralBridge] = {}
     for op_a, op_b in sorted(pairs_needed):
@@ -592,6 +698,8 @@ def main() -> None:
         "depth_curve_final": {str(k): v for k, v in eval_res["depth_final_acc"].items()},
         "depth_curve_all_step": {str(k): v for k, v in eval_res["depth_all_step_acc"].items()},
         "interchange_accuracy": round(eval_res["interchange_accuracy"], 6),
+        "iia_r0": round(eval_res["iia_r0"], 6),
+        "iia_r1": round(eval_res["iia_r1"], 6),
         "non_descendant_preservation": round(eval_res["non_descendant_preservation"], 6),
         "bypass_shortcut_accuracy": round(eval_res["bypass_shortcut_accuracy"], 6),
         "message_bytes": eval_res["message_bytes"],
