@@ -65,3 +65,14 @@
 | NB136 | `affine_iit` | `shuffle_zero_audit` | 5 | 1.000 | 0.003 | 0.005 | 0.006 [0.005, 0.008] | 0.005 | 0.999 [0.997, 1.000] | 1.000 | 0.002 | 256 |
 | NB137 | `affine_iit` | `bridge_only_bypass` | 5 | 1.000 | 0.993 | 0.831 | 0.363 [0.328, 0.397] | 0.091 | 0.999 [0.997, 1.000] | 1.000 | 0.002 | 256 |
 | NB138 | `affine_iit` | `hide_operands` | 5 | 1.000 | 0.993 | 0.831 | 0.363 [0.328, 0.397] | 0.091 | 0.999 [0.997, 1.000] | 1.000 | 0.002 | 256 |
+
+---
+
+## Entry 003 — 2026-12-16 — 5-Seed `P0` Registry Sweep (`NB001`–`NB138`)
+
+- **Archive:** `results/P0_registry_5seed/report.md` (130 Stage-1 runs, `0` freeze violations).
+- **Key Outcomes:**
+  - `NB125` (`affine_iit_consistency`): **`0.432` `[0.392, 0.470]` at `d32`** (`0.998` at `d8`, `0.911` at `d16`) with **`0.998` `[0.997, 0.999]` IIA** and **`0.999` Non-Descendant Preservation**.
+  - `NB136` (`shuffle_zero_audit`): drops `affine_iit` to `0.006` at `d32` (chance), confirming causal message dependence.
+  - `NB096` (`discrete_vq`, 1 byte): collapses (`0.003` at `d32`, `0.014` IIA) due to unanchored codebook collapse without commitment loss.
+- **Harness Audit Note:** In `v0.2.0`, `NB003/004/005/011`, `NB006/009/037`, `NB008/019/038/073/074/075/095/109`, and `NB135/137/138` routed to shared bridge branches; patched in `v0.3.0` to execute distinct controls (`same_checkpoint`, `synthetic_rotation`, `channel_permutation`, `shared_encoder`, `shared_looped`, `read_tolerance`, `roundtrip_aba`, `teacher_forced_cmp`, and VQ commitment loss).
