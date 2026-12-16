@@ -29,7 +29,7 @@ def bootstrap_ci(values: list[float], n_boot: int = 2000, seed: int = 42) -> tup
 def main() -> None:
     parser = argparse.ArgumentParser(description="Aggregate NCC/IPNI evaluation JSON artifacts.")
     parser.add_argument("--metrics-dir", type=Path, default=Path("artifacts/metrics"))
-    parser.add_argument("--prefix", type=str, default="", help="Optional run_id prefix filter (e.g., P001B_).")
+    parser.add_argument("--prefix", type=str, default="", help="Optional run_id prefix filter (e.g., FV1_).")
     parser.add_argument("--tag", type=str, default="", help="Optional archive folder name under results/.")
     parser.add_argument("--out-csv", type=Path, default=Path("artifacts/metrics/summary.csv"))
     parser.add_argument("--out-md", type=Path, default=Path("artifacts/metrics/report.md"))
@@ -56,51 +56,53 @@ def main() -> None:
         "",
         f"- **Freeze violations detected:** {freeze_violations}",
         "",
-        "| Exp ID | Bridge | Control | Seeds | d1 | d8 | d16 | Depth-32 Acc (95% CI) | d64 | IIA (95% CI) | Non-Desc Pres | Bypass Acc | Bytes |",
-        "|---|---|---|---:|---:|---:|---:|---|---:|---|---:|---:|---:|",
+        "| Exp ID | Bridge | Control | Seeds | d8 | d16 | Depth-32 Acc (95% CI) | IIA (95% CI) | DAG Acc | Zero-Shot Rep | Pred Break | Bytes |",
+        "|---|---|---|---:|---:|---:|---|---|---:|---:|---:|---:|",
     ]
 
     for (exp_id, bridge, control), recs in sorted(grouped.items()):
-        d1_m = float(np.mean([float(r["depth_curve_final"]["1"]) for r in recs]))
         d8_m = float(np.mean([float(r["depth_curve_final"].get("8", 0.0)) for r in recs]))
         d16_m = float(np.mean([float(r["depth_curve_final"].get("16", 0.0)) for r in recs]))
-        d64_m = float(np.mean([float(r["depth_curve_final"].get("64", 0.0)) for r in recs]))
         d32_vals = [float(r["final_accuracy"]) for r in recs]
         iia_vals = [float(r["interchange_accuracy"]) for r in recs]
-        nd_vals = [float(r["non_descendant_preservation"]) for r in recs]
-        by_vals = [float(r["bypass_shortcut_accuracy"]) for r in recs]
+        dag_vals = [float(r["dag_diamond_acc"]) for r in recs if r.get("dag_diamond_acc") is not None]
+        rep_vals = [float(r["zero_shot_replacement_acc"]) for r in recs if r.get("zero_shot_replacement_acc") is not None]
+        brk_vals = [float(r["predicted_break_depth"]) for r in recs if r.get("predicted_break_depth") is not None]
         bytes_msg = int(recs[0]["message_bytes"])
 
         d32_m, d32_lo, d32_hi = bootstrap_ci(d32_vals)
         iia_m, iia_lo, iia_hi = bootstrap_ci(iia_vals)
-        nd_m, _, _ = bootstrap_ci(nd_vals)
-        by_m, _, _ = bootstrap_ci(by_vals)
+        dag_m = float(np.mean(dag_vals)) if dag_vals else float("nan")
+        rep_m = float(np.mean(rep_vals)) if rep_vals else float("nan")
+        brk_m = float(np.mean(brk_vals)) if brk_vals else float("nan")
 
         rows_out.append({
             "experiment_id": exp_id,
             "bridge_type": bridge,
             "control": control,
             "n_seeds": len(recs),
-            "depth1_mean": round(d1_m, 4),
             "depth8_mean": round(d8_m, 4),
             "depth16_mean": round(d16_m, 4),
             "depth32_mean": round(d32_m, 4),
             "depth32_ci_lo": round(d32_lo, 4),
             "depth32_ci_hi": round(d32_hi, 4),
-            "depth64_mean": round(d64_m, 4),
             "iia_mean": round(iia_m, 4),
             "iia_ci_lo": round(iia_lo, 4),
             "iia_ci_hi": round(iia_hi, 4),
-            "non_desc_mean": round(nd_m, 4),
-            "bypass_acc_mean": round(by_m, 4),
+            "dag_diamond_mean": round(dag_m, 4) if dag_vals else None,
+            "zero_shot_rep_mean": round(rep_m, 4) if rep_vals else None,
+            "predicted_break_depth": round(brk_m, 1) if brk_vals else None,
             "message_bytes": bytes_msg,
         })
 
+        dag_s = f"{dag_m:.3f}" if dag_vals else "-"
+        rep_s = f"{rep_m:.3f}" if rep_vals else "-"
+        brk_s = f"{brk_m:.1f}" if brk_vals else "-"
         md_lines.append(
             f"| {exp_id} | `{bridge}` | `{control}` | {len(recs)} | "
-            f"{d1_m:.3f} | {d8_m:.3f} | {d16_m:.3f} | "
-            f"{d32_m:.3f} [{d32_lo:.3f}, {d32_hi:.3f}] | {d64_m:.3f} | "
-            f"{iia_m:.3f} [{iia_lo:.3f}, {iia_hi:.3f}] | {nd_m:.3f} | {by_m:.3f} | {bytes_msg} |"
+            f"{d8_m:.3f} | {d16_m:.3f} | "
+            f"{d32_m:.3f} [{d32_lo:.3f}, {d32_hi:.3f}] | "
+            f"{iia_m:.3f} [{iia_lo:.3f}, {iia_hi:.3f}] | {dag_s} | {rep_s} | {brk_s} | {bytes_msg} |"
         )
 
     if rows_out:

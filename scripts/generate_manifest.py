@@ -200,7 +200,7 @@ def generate_entries(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate NCC/IPNI experiment manifest.")
-    parser.add_argument("--mode", choices=["pilot", "pilot_b", "p0", "p0_p1", "ids", "all"], default="pilot_b")
+    parser.add_argument("--mode", choices=["pilot", "pilot_b", "field_v1", "p0", "p0_p1", "ids", "all"], default="pilot_b")
     parser.add_argument("--ids", nargs="*", default=[], help="Experiment IDs when --mode ids is used.")
     parser.add_argument("--seeds", nargs="*", type=int, default=[101, 202, 303])
     parser.add_argument("--num-ops", type=int, default=4)

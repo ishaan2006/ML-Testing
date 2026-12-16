@@ -155,3 +155,9 @@
 | NB137 | `affine_iit` | `bridge_only_bypass` | 5 | 1.000 | 0.993 | 0.831 | 0.363 [0.328, 0.397] | 0.091 | 0.999 [0.997, 1.000] | 1.000 | 0.002 | 256 |
 | NB138 | `affine_iit` | `hide_operands` | 5 | 1.000 | 0.993 | 0.831 | 0.363 [0.328, 0.397] | 0.091 | 0.999 [0.997, 1.000] | 1.000 | 0.002 | 256 |
 | NB139 | `affine_iit` | `matched_capacity` | 3 | 1.000 | 0.992 | 0.822 | 0.376 [0.324, 0.426] | 0.083 | 0.999 [0.996, 1.000] | 1.000 | 0.001 | 256 |
+# NCC / IPNI Experiment Summary (FV1_field_benchmark)
+
+- **Freeze violations detected:** 0
+
+| Exp ID | Bridge | Control | Seeds | d8 | d16 | Depth-32 Acc (95% CI) | IIA (95% CI) | DAG Acc | Zero-Shot Rep | Pred Break | Bytes |
+|---|---|---|---:|---:|---:|---|---|---:|---:|---:|---:|

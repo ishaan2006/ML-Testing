@@ -1,4 +1,4 @@
-"""Zero-dependency live progress bar for TTY and SLURM logs."""
+"""Zero-dependency live progress bar for TTY terminals and SLURM logs."""
 
 from __future__ import annotations
 
@@ -7,13 +7,14 @@ import time
 
 
 class ProgressBar:
-    def __init__(self, total: int, desc: str = "", width: int = 28) -> None:
+    def __init__(self, total: int, desc: str = "", width: int = 26) -> None:
         self.total = max(1, total)
         self.desc = desc
         self.width = width
         self.current = 0
         self.start_time = time.perf_counter()
-        self.is_tty = sys.stdout.isatty()
+        isatty_fn = getattr(sys.stdout, "isatty", None)
+        self.is_tty = bool(isatty_fn()) if callable(isatty_fn) else False
         self._last_logged_pct = -1
 
     def update(self, n: int = 1, postfix: str = "") -> None:
@@ -34,8 +35,7 @@ class ProgressBar:
                 sys.stdout.write("\n")
             sys.stdout.flush()
         else:
-            # In SLURM non-TTY .out files, emit clean updates every 20%
-            if pct >= self._last_logged_pct + 20 or self.current >= self.total:
+            if pct >= self._last_logged_pct + 25 or self.current >= self.total:
                 self._last_logged_pct = pct
                 print(line, flush=True)
 
