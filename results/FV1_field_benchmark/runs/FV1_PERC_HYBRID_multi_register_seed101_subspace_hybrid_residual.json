@@ -1,0 +1,62 @@
+{
+  "run_id": "FV1_PERC_HYBRID_multi_register_seed101_subspace_hybrid_residual",
+  "experiment_id": "FV1_PERC_HYBRID",
+  "priority": "P0",
+  "control": "private_perceptual",
+  "entangled": true,
+  "obs_noise_std": 0.35,
+  "code_commit": "18bfe54",
+  "dataset_manifest_hash": "515e6a28a6f039aa32301aa1f09b998ba6d05174903bdf87f653872a77c160e4",
+  "module_hashes_before": [
+    "584bca83a45bc1f0ad52ea1506d71f5cdd038c7b1e46d1559c61935af97d4900",
+    "b0ccc439e27a6fb1c94bc169441bf35195d96abf8426e2f71f830360d711684a",
+    "1a319c7a99069c0f6b79bc5097849ce1af8f305670e2a20a4082664cc6ff0c36",
+    "78c4434d51bba8ca1d46d7b88e6b333aad77b60fb2e3164eafbe708be9307ba5"
+  ],
+  "module_hashes_after": [
+    "584bca83a45bc1f0ad52ea1506d71f5cdd038c7b1e46d1559c61935af97d4900",
+    "b0ccc439e27a6fb1c94bc169441bf35195d96abf8426e2f71f830360d711684a",
+    "1a319c7a99069c0f6b79bc5097849ce1af8f305670e2a20a4082664cc6ff0c36",
+    "78c4434d51bba8ca1d46d7b88e6b333aad77b60fb2e3164eafbe708be9307ba5"
+  ],
+  "bridge_type": "subspace_hybrid_residual",
+  "train_depth": 2,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.03125,
+  "all_step_accuracy": 0.0,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 0.93359375,
+    "4": 0.72265625,
+    "8": 0.40234375,
+    "16": 0.140625,
+    "32": 0.03125,
+    "64": 0.01171875,
+    "128": 0.0078125
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 0.93359375,
+    "4": 0.7109375,
+    "8": 0.37109375,
+    "16": 0.0859375,
+    "32": 0.0,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.998047,
+  "iia_r0": 0.996094,
+  "iia_r1": 1.0,
+  "non_descendant_preservation": 0.998047,
+  "bypass_shortcut_accuracy": 0.003906,
+  "dag_diamond_acc": 0.02734375,
+  "zero_shot_replacement_acc": 0.7421875,
+  "local_lipschitz_L": 0.77895,
+  "local_step_eps": 3.79285,
+  "receiver_read_tolerance": 3.0,
+  "predicted_break_depth": 1.0,
+  "message_bytes": 33,
+  "elapsed_seconds": 93.4405,
+  "peak_vram_bytes": 24077312
+}

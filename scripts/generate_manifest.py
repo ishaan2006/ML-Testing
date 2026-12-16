@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate deterministic JSONL manifests for Pilot P001, P001B, and NB001-NB150."""
+"""Generate deterministic JSONL manifests for Pilot P001, P001B, Field v1, and NB001-NB150."""
 
 from __future__ import annotations
 
@@ -43,8 +43,8 @@ CURATED_EXPERIMENTS: list[dict[str, Any]] = [
     {"id": "NB038", "priority": "P0", "section": "10.3", "bridge": "ridge", "train_depth": 1, "control": "probe_vs_consume"},
     {"id": "NB039", "priority": "P1", "section": "10.3", "bridge": "affine_iit", "train_depth": 1, "control": "none"},
     {"id": "NB040", "priority": "P1", "section": "10.3", "bridge": "affine_iit", "train_depth": 1, "control": "random_donor"},
-    {"id": "NB041", "priority": "P1", "section": "10.3", "bridge": "fingerprint_match", "train_depth": 1, "control": "none"},
-    {"id": "NB042", "priority": "P1", "section": "10.3", "bridge": "psi_low_rank", "train_depth": 1, "control": "none"},
+    {"id": "NB041", "priority": "P1", "section": "10.3", "bridge": "subspace_iit", "train_depth": 1, "control": "entangled_basis"},
+    {"id": "NB042", "priority": "P1", "section": "10.3", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "entangled_basis"},
     {"id": "NB046", "priority": "P1", "section": "10.3", "bridge": "iit_noninterference", "train_depth": 1, "control": "none"},
     # 10.4 Sparse weights, causal circuits and channel selection
     {"id": "NB057", "priority": "P1", "section": "10.4", "bridge": "functional_stitch", "train_depth": 1, "control": "weight_sparse_90"},
@@ -69,11 +69,11 @@ CURATED_EXPERIMENTS: list[dict[str, Any]] = [
     {"id": "NB112", "priority": "P1", "section": "10.7", "bridge": "affine_iit", "train_depth": 1, "control": "disjoint_data"},
     {"id": "NB113", "priority": "P1", "section": "10.7", "bridge": "affine_iit", "train_depth": 1, "control": "hetero_width"},
     {"id": "NB116", "priority": "P1", "section": "10.7", "bridge": "shared_hub_iit", "train_depth": 1, "control": "heldout_pair"},
-    {"id": "NB117", "priority": "P1", "section": "10.7", "bridge": "shared_hub_iit", "train_depth": 1, "control": "module_replacement"},
+    {"id": "NB117", "priority": "P1", "section": "10.7", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "entangled_basis"},
     # 10.8 Graphs, scheduling, anti-shortcut audits and real-model transfer
     {"id": "NB125", "priority": "P0", "section": "10.8", "bridge": "affine_iit_consistency", "train_depth": 2, "control": "chain_128"},
-    {"id": "NB127", "priority": "P1", "section": "10.8", "bridge": "affine_iit", "train_depth": 1, "control": "dag_trees"},
-    {"id": "NB128", "priority": "P1", "section": "10.8", "bridge": "iit_noninterference", "train_depth": 1, "control": "dag_diamonds"},
+    {"id": "NB127", "priority": "P1", "section": "10.8", "bridge": "subspace_iit", "train_depth": 1, "control": "entangled_basis"},
+    {"id": "NB128", "priority": "P1", "section": "10.8", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "entangled_basis"},
     {"id": "NB135", "priority": "P0", "section": "10.8", "bridge": "affine_iit", "train_depth": 1, "control": "private_evidence"},
     {"id": "NB136", "priority": "P0", "section": "10.8", "bridge": "affine_iit", "train_depth": 1, "control": "shuffle_zero_audit"},
     {"id": "NB137", "priority": "P0", "section": "10.8", "bridge": "affine_iit", "train_depth": 1, "control": "bridge_only_bypass"},
@@ -141,6 +141,17 @@ def generate_entries(
             {"id": "P001B_AFFINE_IIT_CONS", "priority": "P0", "section": "11", "bridge": "affine_iit_consistency", "train_depth": 2, "control": "none"},
             {"id": "P001B_HYBRID_RES", "priority": "P0", "section": "11", "bridge": "hybrid_residual", "train_depth": 1, "control": "none"},
         ]
+    elif mode == "field_v1":
+        selected = [
+            {"id": "FV1_ENT_ORACLE", "priority": "P0", "section": "12", "bridge": "symbolic_oracle", "train_depth": 1, "control": "entangled_basis", "entangled": True},
+            {"id": "FV1_ENT_RIDGE", "priority": "P0", "section": "12", "bridge": "ridge", "train_depth": 1, "control": "entangled_basis", "entangled": True},
+            {"id": "FV1_ENT_AFFINE_IIT", "priority": "P0", "section": "12", "bridge": "affine_iit_consistency", "train_depth": 2, "control": "entangled_basis", "entangled": True},
+            {"id": "FV1_ENT_SUBSPACE_IIT", "priority": "P0", "section": "12", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "entangled_basis", "entangled": True},
+            {"id": "FV1_PERC_ORACLE", "priority": "P0", "section": "12", "bridge": "symbolic_oracle", "train_depth": 1, "control": "private_perceptual", "entangled": True},
+            {"id": "FV1_PERC_RIDGE", "priority": "P0", "section": "12", "bridge": "ridge", "train_depth": 1, "control": "private_perceptual", "entangled": True},
+            {"id": "FV1_PERC_SUBSPACE_IIT", "priority": "P0", "section": "12", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "private_perceptual", "entangled": True},
+            {"id": "FV1_PERC_HYBRID", "priority": "P0", "section": "12", "bridge": "subspace_hybrid_residual", "train_depth": 2, "control": "private_perceptual", "entangled": True},
+        ]
     elif mode == "p0":
         selected = [e for e in registry if e["priority"] == "P0"]
     elif mode == "p0_p1":
@@ -154,6 +165,7 @@ def generate_entries(
         raise ValueError(f"Unsupported mode: {mode}")
 
     entries: list[dict[str, Any]] = []
+    default_entangled = mode == "field_v1"
 
     for op_id, seed in itertools.product(range(num_ops), seeds):
         entries.append({
@@ -167,6 +179,7 @@ def generate_entries(
             "seed": seed,
             "latent_dim": latent_dim,
             "bridge_type": "atomic_only",
+            "entangled": default_entangled,
             "train_depth": 1,
             "eval_depths": [1, 2, 4, 8, 16, 32, 64, 128],
             "control": "none",
@@ -184,6 +197,7 @@ def generate_entries(
             "seed": seed,
             "latent_dim": latent_dim,
             "bridge_type": exp["bridge"],
+            "entangled": bool(exp.get("entangled", default_entangled)),
             "train_depth": exp["train_depth"],
             "eval_depths": [1, 2, 4, 8, 16, 32, 64, 128],
             "control": exp["control"],
@@ -200,13 +214,13 @@ def generate_entries(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate NCC/IPNI experiment manifest.")
-    parser.add_argument("--mode", choices=["pilot", "pilot_b", "field_v1", "p0", "p0_p1", "ids", "all"], default="pilot_b")
+    parser.add_argument("--mode", choices=["pilot", "pilot_b", "field_v1", "p0", "p0_p1", "ids", "all"], default="field_v1")
     parser.add_argument("--ids", nargs="*", default=[], help="Experiment IDs when --mode ids is used.")
     parser.add_argument("--seeds", nargs="*", type=int, default=[101, 202, 303])
     parser.add_argument("--num-ops", type=int, default=4)
     parser.add_argument("--latent-dim", type=int, default=64)
     parser.add_argument("--task-family", choices=["multi_register", "modular_arith", "finite_state"], default="multi_register")
-    parser.add_argument("--output", type=Path, default=Path("configs/experiments/pilot_b.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("configs/experiments/field_v1.jsonl"))
     args = parser.parse_args()
 
     entries = generate_entries(

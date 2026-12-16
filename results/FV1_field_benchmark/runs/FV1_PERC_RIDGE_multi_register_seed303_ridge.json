@@ -1,0 +1,62 @@
+{
+  "run_id": "FV1_PERC_RIDGE_multi_register_seed303_ridge",
+  "experiment_id": "FV1_PERC_RIDGE",
+  "priority": "P0",
+  "control": "private_perceptual",
+  "entangled": true,
+  "obs_noise_std": 0.35,
+  "code_commit": "18bfe54",
+  "dataset_manifest_hash": "515e6a28a6f039aa32301aa1f09b998ba6d05174903bdf87f653872a77c160e4",
+  "module_hashes_before": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "module_hashes_after": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "bridge_type": "ridge",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.378906,
+  "all_step_accuracy": 0.25,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 0.99609375,
+    "4": 1.0,
+    "8": 0.984375,
+    "16": 0.875,
+    "32": 0.37890625,
+    "64": 0.08984375,
+    "128": 0.0703125
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 0.99609375,
+    "4": 1.0,
+    "8": 0.984375,
+    "16": 0.77734375,
+    "32": 0.25,
+    "64": 0.0078125,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.091797,
+  "iia_r0": 0.101562,
+  "iia_r1": 0.082031,
+  "non_descendant_preservation": 0.269531,
+  "bypass_shortcut_accuracy": 0.0,
+  "dag_diamond_acc": 0.09765625,
+  "zero_shot_replacement_acc": 1.0,
+  "local_lipschitz_L": 1.39184,
+  "local_step_eps": 1.856,
+  "receiver_read_tolerance": 3.0,
+  "predicted_break_depth": 2.0,
+  "message_bytes": 256,
+  "elapsed_seconds": 0.7296,
+  "peak_vram_bytes": 11033088
+}
