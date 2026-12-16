@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
-NCC / IPNI v0.4.0 Worker:
-1. Unknown-basis entangled causal subspaces (full O(d) orthogonal basis discovery).
-2. Multi-branch DAG topologies (dag_diamond) & zero-shot module replacement.
-3. Sender-private noisy perceptual evidence (continuous/hybrid vs. hard discrete bottleneck).
-4. Local-to-global spectral/read-tolerance failure depth prediction (NB150).
+NCC / IPNI v0.5.0 Worker:
+1. Per-module Neural Computational Contracts (ncc_contract, ncc_hybrid_contract) in shared
+   causal frame U = U_r0 (+) U_r1 (O(N) scaling vs O(N^2) pairwise bridges).
+2. Non-redundant unknown-basis entangled subspaces (d=16 & d=64).
+3. Zero-shot Diamond DAG fan-in merge & O(1) plug-and-play module replacement.
+4. Bandwidth-constrained discrete bottleneck (discrete_vq_16) vs hybrid/continuous contracts.
+5. Calibrated logit-space geometric failure-depth predictor (NB150).
 """
 
 from __future__ import annotations
@@ -237,14 +239,261 @@ class OrthogonalBasis(nn.Module):
         return u @ self.proj.weight.T
 
 
+class ModuleContract(nn.Module):
+    """
+    Per-module Neural Computational Contract (NCC):
+    Maps private entangled space R^d <-> shared canonical causal space U = U_r0 (+) U_r1.
+    Supports both full FP32 continuous contracts (ncc_contract) and 33-byte hybrid
+    VQ+residual contracts (ncc_hybrid_contract).
+    """
+
+    def __init__(self, latent_dim: int = 64, hybrid: bool = False, codebook_size: int = 256) -> None:
+        super().__init__()
+        self.latent_dim = latent_dim
+        self.hybrid = hybrid
+        self.codebook_size = codebook_size
+        self.to_u = nn.Linear(latent_dim, latent_dim)
+        self.from_u = nn.Linear(latent_dim, latent_dim)
+        self.z_denoiser = nn.Sequential(
+            nn.Linear(latent_dim, latent_dim),
+            nn.Tanh(),
+            nn.Linear(latent_dim, latent_dim),
+        )
+        self._last_vq_loss: torch.Tensor | float = 0.0
+        if hybrid:
+            self.codebook = nn.Parameter(torch.randn(codebook_size, latent_dim) * 0.1)
+            res_dim = max(1, latent_dim // 4)
+            self.res_down = nn.Linear(latent_dim, res_dim)
+            self.res_up = nn.Linear(res_dim, latent_dim)
+
+    def export_contract(self, z_priv: torch.Tensor) -> torch.Tensor:
+        u = self.to_u(z_priv)
+        if not self.hybrid:
+            return u
+        dists = torch.cdist(u, self.codebook)
+        idx = dists.argmin(dim=-1)
+        q = F.embedding(idx, self.codebook)
+        self._last_vq_loss = F.mse_loss(u.detach(), q) + 0.25 * F.mse_loss(u, q.detach())
+        q_st = u + (q - u).detach()
+        res = self.res_up(torch.tanh(self.res_down(u - q.detach())))
+        return q_st + res
+
+    def import_contract(self, u: torch.Tensor) -> torch.Tensor:
+        z = self.from_u(u)
+        return z + 0.15 * self.z_denoiser(z)
+
+
+class ContractPairAdapter(nn.Module):
+    """Wraps sender and receiver ModuleContracts to expose the unified NeuralBridge interface."""
+
+    def __init__(self, sender_contract: ModuleContract, receiver_contract: ModuleContract) -> None:
+        super().__init__()
+        self.sender_contract = sender_contract
+        self.receiver_contract = receiver_contract
+        self.bridge_type = "ncc_hybrid_contract" if sender_contract.hybrid else "ncc_contract"
+        self.latent_dim = sender_contract.latent_dim
+        self.uses_subspace = False
+
+    def forward(self, z_src: torch.Tensor) -> torch.Tensor:
+        u = self.sender_contract.export_contract(z_src)
+        return self.receiver_contract.import_contract(u)
+
+    def to_causal_coords(self, z: torch.Tensor) -> torch.Tensor:
+        return self.sender_contract.export_contract(z)
+
+    def from_causal_coords(self, u: torch.Tensor) -> torch.Tensor:
+        return u
+
+    def message_bytes(self) -> int:
+        if self.sender_contract.hybrid:
+            return 1 + max(1, self.latent_dim // 4) * 2
+        return self.latent_dim * 4
+
+
+def _init_ridge_weights(
+    linear: nn.Linear, z_src: torch.Tensor, z_dst: torch.Tensor, reg_strength: float = 1e-2
+) -> None:
+    with torch.no_grad():
+        ones = torch.ones(z_src.size(0), 1, device=z_src.device)
+        X = torch.cat([z_src, ones], dim=-1)
+        reg = reg_strength * torch.eye(X.size(1), device=z_src.device)
+        reg[-1, -1] = 0.0
+        W = torch.linalg.solve(X.T @ X + reg, X.T @ z_dst)
+        linear.weight.copy_(W[:-1].T)
+        linear.bias.copy_(W[-1])
+
+
+def fit_single_contract(
+    contract: ModuleContract,
+    spec: Specialist,
+    task: TwoRegisterTask,
+    op_id: int,
+    emb_u0: nn.Embedding,
+    emb_u1: nn.Embedding,
+    device: torch.device,
+    steps: int = 450,
+    obs_noise_std: float = 0.0,
+) -> None:
+    """Fit a single module's contract in isolation against the shared causal frame U (O(1) per module)."""
+    d = spec.latent_dim
+    half = d // 2
+    states = task.all_states(device)
+    perm = torch.randperm(states.size(0), device=device)
+    tr_states = states[perm[:192]]
+
+    with torch.no_grad():
+        out_states = task.apply_op(tr_states, op_id)
+        z_in_star = spec.encode(tr_states)
+        z_out_star = spec.transition(z_in_star)
+        u_in_star = torch.cat([emb_u0(tr_states[:, 0]), emb_u1(tr_states[:, 1])], dim=-1)
+        u_out_star = torch.cat([emb_u0(out_states[:, 0]), emb_u1(out_states[:, 1])], dim=-1)
+        clean_l0, clean_l1 = spec.decode_logits(z_out_star)
+
+    _init_ridge_weights(contract.to_u, z_out_star, u_out_star)
+    _init_ridge_weights(contract.from_u, u_in_star, z_in_star)
+    if contract.hybrid:
+        with torch.no_grad():
+            k = min(contract.codebook_size, u_out_star.size(0))
+            contract.codebook[:k].copy_(u_out_star[:k])
+
+    opt = torch.optim.AdamW(contract.parameters(), lr=2e-3, weight_decay=1e-3)
+    eye = torch.eye(d, device=device)
+
+    contract.train()
+    pbar = ProgressBar(steps, desc=f"Contract op{op_id:02d} ({'hyb' if contract.hybrid else 'fp32'})")
+    for _ in range(steps):
+        z_out_obs = (
+            spec.transition(spec.encode_noisy_observation(tr_states, 0.5 * obs_noise_std))
+            if obs_noise_std > 0.0
+            else z_out_star
+        )
+        u_exp = contract.export_contract(z_out_obs)
+        z_imp = contract.import_contract(u_in_star)
+        z_imp_n = contract.import_contract(u_in_star + 0.15 * torch.randn_like(u_in_star))
+        z_trans = spec.transition(z_imp)
+        l0, l1 = spec.decode_logits(z_trans)
+
+        gram_pen = F.mse_loss(contract.to_u.weight @ contract.to_u.weight.T, eye) + F.mse_loss(
+            contract.from_u.weight @ contract.from_u.weight.T, eye
+        )
+        loss_rec = (
+            1.5 * F.mse_loss(u_exp, u_out_star)
+            + 1.5 * F.mse_loss(z_imp, z_in_star)
+            + 0.5 * F.mse_loss(z_imp_n, z_in_star)
+            + 0.5 * (F.cross_entropy(l0, out_states[:, 0]) + F.cross_entropy(l1, out_states[:, 1]))
+            + 0.03 * gram_pen
+        )
+        if contract.hybrid:
+            loss_rec = loss_rec + 0.8 * contract._last_vq_loss
+
+        d0 = torch.randperm(tr_states.size(0), device=device)
+        u_cf0 = torch.cat([u_in_star[d0, :half], u_in_star[:, half:]], dim=-1)
+        cf0_out = task.apply_op(torch.stack([tr_states[d0, 0], tr_states[:, 1]], dim=-1), op_id)
+        cfl0_0, cfl1_0 = spec.decode_logits(spec.transition(contract.import_contract(u_cf0)))
+        nonint_1 = F.kl_div(F.log_softmax(cfl1_0, dim=-1), F.softmax(clean_l1, dim=-1), reduction="batchmean")
+
+        d1 = torch.randperm(tr_states.size(0), device=device)
+        u_cf1 = torch.cat([u_in_star[:, :half], u_in_star[d1, half:]], dim=-1)
+        cf1_out = task.apply_op(torch.stack([tr_states[:, 0], tr_states[d1, 1]], dim=-1), op_id)
+        cfl0_1, cfl1_1 = spec.decode_logits(spec.transition(contract.import_contract(u_cf1)))
+        nonint_0 = F.kl_div(F.log_softmax(cfl0_1, dim=-1), F.softmax(clean_l0, dim=-1), reduction="batchmean")
+
+        loss_iit = 0.5 * (
+            F.cross_entropy(cfl0_0, cf0_out[:, 0])
+            + F.cross_entropy(cfl1_0, cf0_out[:, 1])
+            + F.cross_entropy(cfl0_1, cf1_out[:, 0])
+            + F.cross_entropy(cfl1_1, cf1_out[:, 1])
+        ) + 0.5 * (nonint_0 + nonint_1)
+
+        loss = loss_rec + loss_iit
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        pbar.update(1, postfix=f"loss={loss.item():.4f}")
+    pbar.close()
+    contract.eval()
+
+
+def fit_all_contracts(
+    specs: list[Specialist],
+    task: TwoRegisterTask,
+    device: torch.device,
+    steps: int = 450,
+    hybrid: bool = False,
+    obs_noise_std: float = 0.0,
+) -> tuple[list[ModuleContract], tuple[nn.Embedding, nn.Embedding]]:
+    """
+    Fits one ModuleContract per specialist (O(N)) + 2-hop composition refinement across cycle pairs.
+    """
+    set_deterministic_seed(777)
+    d = specs[0].latent_dim
+    half = d // 2
+    emb_u0 = nn.Embedding(task.NUM_VALUES, half).to(device)
+    emb_u1 = nn.Embedding(task.NUM_VALUES, half).to(device)
+    nn.init.orthogonal_(emb_u0.weight)
+    nn.init.orthogonal_(emb_u1.weight)
+
+    contracts = [ModuleContract(latent_dim=d, hybrid=hybrid).to(device) for _ in specs]
+    for op_id, (spec, contract) in enumerate(zip(specs, contracts)):
+        fit_single_contract(
+            contract=contract,
+            spec=spec,
+            task=task,
+            op_id=op_id,
+            emb_u0=emb_u0,
+            emb_u1=emb_u1,
+            device=device,
+            steps=steps,
+            obs_noise_std=obs_noise_std,
+        )
+
+    # Short 2-hop compositional polish so export(spec_i) -> import(spec_j) stays contractive
+    states = task.all_states(device)
+    perm = torch.randperm(states.size(0), device=device)
+    tr_states = states[perm[:192]]
+    params = []
+    for c in contracts:
+        c.train()
+        params.extend(c.parameters())
+    opt = torch.optim.AdamW(params, lr=1e-3, weight_decay=1e-3)
+    polish_steps = max(80, steps // 3)
+    pbar = ProgressBar(polish_steps, desc="Contract 2-hop polish")
+    for _ in range(polish_steps):
+        loss_2h = torch.tensor(0.0, device=device)
+        for op_id, (spec, contract) in enumerate(zip(specs, contracts)):
+            next_op = (op_id + 1) % len(specs)
+            with torch.no_grad():
+                s1 = task.apply_op(tr_states, op_id)
+                s2 = task.apply_op(s1, next_op)
+                z_in = spec.encode(tr_states)
+                z_next_star = specs[next_op].encode(s1)
+            z_trans = spec.transition(z_in)
+            z_next_hat = contracts[next_op].import_contract(contract.export_contract(z_trans))
+            l0_2, l1_2 = specs[next_op].decode_logits(specs[next_op].transition(z_next_hat))
+            loss_2h = (
+                loss_2h
+                + 2.0 * F.mse_loss(z_next_hat, z_next_star)
+                + 0.5 * (F.cross_entropy(l0_2, s2[:, 0]) + F.cross_entropy(l1_2, s2[:, 1]))
+            )
+        opt.zero_grad()
+        loss_2h.backward()
+        opt.step()
+        pbar.update(1, postfix=f"loss={loss_2h.item():.4f}")
+    pbar.close()
+    for c in contracts:
+        c.eval()
+
+    return contracts, (emb_u0, emb_u1)
+
+
 class NeuralBridge(nn.Module):
-    """Unified interface mapping sender latent z_A -> receiver latent z_B."""
+    """Unified pairwise interface mapping sender latent z_A -> receiver latent z_B."""
 
     def __init__(self, bridge_type: str, latent_dim: int, codebook_size: int = 256) -> None:
         super().__init__()
         self.bridge_type = bridge_type
         self.latent_dim = latent_dim
-        self.codebook_size = codebook_size
+        self.codebook_size = 16 if bridge_type == "discrete_vq_16" else codebook_size
         self._last_vq_loss: torch.Tensor | float = 0.0
 
         self.uses_subspace = bridge_type in (
@@ -302,9 +551,9 @@ class NeuralBridge(nn.Module):
                 nn.Tanh(),
                 nn.Linear(latent_dim, latent_dim),
             )
-        elif bridge_type in ("discrete_vq", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
+        elif bridge_type in ("discrete_vq", "discrete_vq_16", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
             self.enc = nn.Linear(latent_dim, latent_dim)
-            self.codebook = nn.Parameter(torch.randn(codebook_size, latent_dim) * 0.1)
+            self.codebook = nn.Parameter(torch.randn(self.codebook_size, latent_dim) * 0.1)
             self.res_proj = nn.Linear(latent_dim, max(1, latent_dim // 4))
             self.res_up = nn.Linear(max(1, latent_dim // 4), latent_dim)
         else:
@@ -331,7 +580,7 @@ class NeuralBridge(nn.Module):
         if bt in ("denoising_projector", "consistency_projector", "affine_iit_consistency", "subspace_iit_consistency"):
             h = self.net(z)
             return h + 0.25 * self.projector(h)
-        if bt in ("discrete_vq", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
+        if bt in ("discrete_vq", "discrete_vq_16", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
             h = self.enc(z)
             dists = torch.cdist(h, self.codebook)
             idx = dists.argmin(dim=-1)
@@ -346,7 +595,7 @@ class NeuralBridge(nn.Module):
 
     def message_bytes(self) -> int:
         bt = self.bridge_type
-        if bt in ("symbolic_oracle", "discrete_vq", "discrete_reset"):
+        if bt in ("symbolic_oracle", "discrete_vq", "discrete_vq_16", "discrete_reset"):
             return max(1, math.ceil(math.log2(self.codebook_size) / 8))
         if bt in ("hybrid_residual", "subspace_hybrid_residual"):
             return 1 + max(1, self.latent_dim // 4) * 2
@@ -406,19 +655,6 @@ def _symmetric_iit_loss(
     return loss_iit, 0.5 * (nonint_0 + nonint_1)
 
 
-def _init_ridge_weights(
-    linear: nn.Linear, z_src: torch.Tensor, z_dst: torch.Tensor, reg_strength: float = 1e-2
-) -> None:
-    with torch.no_grad():
-        ones = torch.ones(z_src.size(0), 1, device=z_src.device)
-        X = torch.cat([z_src, ones], dim=-1)
-        reg = reg_strength * torch.eye(X.size(1), device=z_src.device)
-        reg[-1, -1] = 0.0
-        W = torch.linalg.solve(X.T @ X + reg, X.T @ z_dst)
-        linear.weight.copy_(W[:-1].T)
-        linear.bias.copy_(W[-1])
-
-
 def fit_bridge(
     bridge: NeuralBridge,
     sender: Specialist,
@@ -465,7 +701,7 @@ def fit_bridge(
     if bt in ("affine_iit", "affine_iit_consistency", "subspace_iit", "subspace_iit_consistency"):
         _init_ridge_weights(bridge.net, z_src, z_dst_canonical)
 
-    if bt in ("discrete_vq", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
+    if bt in ("discrete_vq", "discrete_vq_16", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
         with torch.no_grad():
             k = min(bridge.codebook_size, z_dst_canonical.size(0))
             bridge.codebook[:k].copy_(z_dst_canonical[:k])
@@ -554,7 +790,7 @@ def fit_bridge(
             z_twice = z_clean_proj + 0.25 * bridge.projector(z_clean_proj)
             loss_cons = F.mse_loss(z_clean_proj, z_dst_canonical) + 0.25 * F.mse_loss(z_twice, z_clean_proj.detach())
             loss = loss_task + 1.5 * loss_geom + 1.2 * loss_iit + 0.6 * loss_nonint + 0.5 * loss_cons + 0.05 * gram_pen
-        elif bt in ("discrete_vq", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
+        elif bt in ("discrete_vq", "discrete_vq_16", "discrete_reset", "hybrid_residual", "subspace_hybrid_residual"):
             loss_iit, loss_nonint = _symmetric_iit_loss(
                 bridge, receiver, task, op_b, z_in_step, z_dst_canonical, inter_states, l0, l1
             )
@@ -584,7 +820,7 @@ def fit_bridge(
 @torch.no_grad()
 def _eval_pair_iia(
     specialists: list[Specialist],
-    bridges: dict[tuple[int, int], NeuralBridge],
+    bridges: dict[tuple[int, int], Any],
     task: TwoRegisterTask,
     states: torch.Tensor,
     op_a: int,
@@ -600,26 +836,37 @@ def _eval_pair_iia(
     inter_donor = inter_base[donor_perm]
     z_a_donor = z_a_base[donor_perm]
 
-    u_a_base = bridge_ab.to_causal_coords(z_a_base)
-    u_a_donor = bridge_ab.to_causal_coords(z_a_donor)
-
     half = bridge_ab.latent_dim // 2
-    if intervene_reg == 0:
-        cf_inter = torch.stack([inter_donor[:, 0], inter_base[:, 1]], dim=-1)
-        u_a_patched = torch.cat([u_a_donor[:, :half], u_a_base[:, half:]], dim=-1)
-        untouched_reg = 1
+    if isinstance(bridge_ab, ContractPairAdapter):
+        u_a_base = bridge_ab.sender_contract.export_contract(z_a_base)
+        u_a_donor = bridge_ab.sender_contract.export_contract(z_a_donor)
+        if intervene_reg == 0:
+            cf_inter = torch.stack([inter_donor[:, 0], inter_base[:, 1]], dim=-1)
+            u_patched = torch.cat([u_a_donor[:, :half], u_a_base[:, half:]], dim=-1)
+            untouched_reg = 1
+        else:
+            cf_inter = torch.stack([inter_base[:, 0], inter_donor[:, 1]], dim=-1)
+            u_patched = torch.cat([u_a_base[:, :half], u_a_donor[:, half:]], dim=-1)
+            untouched_reg = 0
+        z_b_in = bridge_ab.receiver_contract.import_contract(u_patched)
     else:
-        cf_inter = torch.stack([inter_base[:, 0], inter_donor[:, 1]], dim=-1)
-        u_a_patched = torch.cat([u_a_base[:, :half], u_a_donor[:, half:]], dim=-1)
-        untouched_reg = 0
+        u_a_base = bridge_ab.to_causal_coords(z_a_base)
+        u_a_donor = bridge_ab.to_causal_coords(z_a_donor)
+        if intervene_reg == 0:
+            cf_inter = torch.stack([inter_donor[:, 0], inter_base[:, 1]], dim=-1)
+            u_a_patched = torch.cat([u_a_donor[:, :half], u_a_base[:, half:]], dim=-1)
+            untouched_reg = 1
+        else:
+            cf_inter = torch.stack([inter_base[:, 0], inter_donor[:, 1]], dim=-1)
+            u_a_patched = torch.cat([u_a_base[:, :half], u_a_donor[:, half:]], dim=-1)
+            untouched_reg = 0
+        z_a_patched = bridge_ab.from_causal_coords(u_a_patched)
+        if bridge_ab.bridge_type == "symbolic_oracle":
+            z_b_in = specialists[op_b].encode(cf_inter)
+        else:
+            z_b_in = bridge_ab(z_a_patched)
 
-    z_a_patched = bridge_ab.from_causal_coords(u_a_patched)
     cf_expected = task.apply_op(cf_inter, op_b)
-    if bridge_ab.bridge_type == "symbolic_oracle":
-        z_b_in = specialists[op_b].encode(cf_inter)
-    else:
-        z_b_in = bridge_ab(z_a_patched)
-
     cf_pred = specialists[op_b].decode(specialists[op_b].transition(z_b_in))
     iia = float((cf_pred == cf_expected).all(dim=-1).float().mean().item())
     clean_out = task.apply_op(inter_base, op_b)
@@ -629,12 +876,14 @@ def _eval_pair_iia(
 
 def evaluate_dag_and_replacement(
     specialists: list[Specialist],
-    bridges: dict[tuple[int, int], NeuralBridge],
+    bridges: dict[tuple[int, int], Any],
     task: TwoRegisterTask,
     ckpt_dir: Path,
     seed: int,
     entangled: bool,
     device: torch.device,
+    contracts: list[ModuleContract] | None = None,
+    contract_embs: tuple[nn.Embedding, nn.Embedding] | None = None,
 ) -> dict[str, float]:
     states = task.all_states(device)
     half = specialists[0].latent_dim // 2
@@ -652,7 +901,14 @@ def evaluate_dag_and_replacement(
         b13 = bridges[(1, 3)]
         b23 = bridges[(2, 3)]
 
-        if b01.bridge_type == "symbolic_oracle":
+        if contracts is not None:
+            # Shared contract frame U = U_r0 (+) U_r1 enables exact zero-shot fan-in merge
+            u_after_0 = contracts[0].export_contract(z0)
+            u_left = contracts[1].export_contract(specialists[1].transition(contracts[1].import_contract(u_after_0)))
+            u_right = contracts[2].export_contract(specialists[2].transition(contracts[2].import_contract(u_after_0)))
+            u_merged = torch.cat([u_left[:, :half], u_right[:, half:]], dim=-1)
+            z_in_3 = contracts[3].import_contract(u_merged)
+        elif b01.bridge_type == "symbolic_oracle":
             d0 = specialists[0].decode(z0)
             z_left = specialists[1].transition(specialists[1].encode(d0))
             z_right = specialists[2].transition(specialists[2].encode(d0))
@@ -671,6 +927,7 @@ def evaluate_dag_and_replacement(
         dag_pred = specialists[3].decode(specialists[3].transition(z_in_3))
         dag_diamond_acc = float((dag_pred == s_final).all(dim=-1).float().mean().item())
 
+    # Zero-shot module replacement: train fresh op0_new with new random basis
     op0_new, _, _ = train_or_load_specialist(
         ckpt_dir=ckpt_dir,
         task=task,
@@ -681,24 +938,39 @@ def evaluate_dag_and_replacement(
         steps=500,
         entangled=entangled,
     )
-    bridge_new_01 = NeuralBridge(bridge_type=b01.bridge_type, latent_dim=b01.latent_dim).to(device)
-    fit_bridge(
-        bridge=bridge_new_01,
-        sender=op0_new,
-        receiver=specialists[1],
-        task=task,
-        op_a=0,
-        op_b=1,
-        device=device,
-        steps=500,
-    )
+    if contracts is not None and contract_embs is not None:
+        new_c0 = ModuleContract(latent_dim=specialists[0].latent_dim, hybrid=contracts[0].hybrid).to(device)
+        fit_single_contract(
+            contract=new_c0,
+            spec=op0_new,
+            task=task,
+            op_id=0,
+            emb_u0=contract_embs[0],
+            emb_u1=contract_embs[1],
+            device=device,
+            steps=400,
+        )
+        bridge_new_01: Any = ContractPairAdapter(new_c0, contracts[1])
+    else:
+        bridge_new_01 = NeuralBridge(bridge_type=b01.bridge_type, latent_dim=b01.latent_dim).to(device)
+        fit_bridge(
+            bridge=bridge_new_01,
+            sender=op0_new,
+            receiver=specialists[1],
+            task=task,
+            op_a=0,
+            op_b=1,
+            device=device,
+            steps=500,
+        )
+
     with torch.no_grad():
         cur = states.clone()
         z = op0_new.transition(op0_new.encode(cur))
         cur = task.apply_op(cur, 0)
         for op_id in (1, 2, 3):
             br = bridge_new_01 if op_id == 1 else bridges[(op_id - 1, op_id)]
-            if br.bridge_type == "symbolic_oracle":
+            if getattr(br, "bridge_type", "") == "symbolic_oracle":
                 prev = op0_new if op_id == 1 else specialists[op_id - 1]
                 z = specialists[op_id].encode(prev.decode(z))
             else:
@@ -714,57 +986,65 @@ def evaluate_dag_and_replacement(
 @torch.no_grad()
 def measure_local_spectral_and_tolerance(
     specialists: list[Specialist],
-    bridges: dict[tuple[int, int], NeuralBridge],
+    bridges: dict[tuple[int, int], Any],
     task: TwoRegisterTask,
     device: torch.device,
 ) -> dict[str, float]:
+    """
+    Calibrated NB150 failure-depth predictor:
+    Measures logit-space error e_1 (hop 1) and e_2 (hop 2), geometric growth rate
+    r = e_2 / e_1, and receiver 90%-accuracy logit-perturbation threshold tau_logit,
+    predicting the first depth d where e_1 * r^(d-1) > tau_logit.
+    """
     states = task.all_states(device)
-    z_a = specialists[0].transition(specialists[0].encode(states))
-    inter = task.apply_op(states, 0)
-    z_b_star = specialists[1].encode(inter)
+    z0_out = specialists[0].transition(specialists[0].encode(states))
+    s1 = task.apply_op(states, 0)
+    z1_star = specialists[1].encode(s1)
     b01 = bridges[(0, 1)]
 
-    if b01.bridge_type == "symbolic_oracle":
+    if getattr(b01, "bridge_type", "") == "symbolic_oracle":
         return {
-            "local_lipschitz_L": 0.0,
-            "local_step_eps": 0.0,
-            "receiver_read_tolerance": 999.0,
+            "logit_err_1": 0.0,
+            "logit_growth_r": 1.0,
+            "receiver_logit_tau": 999.0,
             "predicted_break_depth": 128.0,
         }
 
-    z_b_hat = b01(z_a)
-    local_eps = float((z_b_hat - z_b_star).norm(dim=-1).mean().item())
+    z1_hat = b01(z0_out)
+    l0_s, l1_s = specialists[1].decode_logits(specialists[1].transition(z1_star))
+    l0_h, l1_h = specialists[1].decode_logits(specialists[1].transition(z1_hat))
+    err1 = float(((l0_h - l0_s).norm(dim=-1) + (l1_h - l1_s).norm(dim=-1)).mean().item())
 
-    delta = torch.randn_like(z_a)
-    delta = 0.05 * delta / delta.norm(dim=-1, keepdim=True).clamp_min(1e-6)
-    out_clean = specialists[1].transition(z_b_hat)
-    out_pert = specialists[1].transition(b01(z_a + delta))
-    lip_l = float(((out_pert - out_clean).norm(dim=-1) / delta.norm(dim=-1)).mean().item())
+    s2 = task.apply_op(s1, 1)
+    z2_star = specialists[2].encode(s2)
+    z2_hat = bridges[(1, 2)](specialists[1].transition(z1_hat))
+    l0_2s, l1_2s = specialists[2].decode_logits(specialists[2].transition(z2_star))
+    l0_2h, l1_2h = specialists[2].decode_logits(specialists[2].transition(z2_hat))
+    err2 = float(((l0_2h - l0_2s).norm(dim=-1) + (l1_2h - l1_2s).norm(dim=-1)).mean().item())
 
-    targets_1 = task.apply_op(inter, 1)
-    tau = 0.05
-    for sigma in np.linspace(0.05, 3.0, 60):
-        noise = torch.randn_like(z_b_star)
+    targets_1 = task.apply_op(s1, 1)
+    tau_l = 0.5
+    for sigma in np.linspace(0.1, 4.0, 80):
+        noise = torch.randn_like(z1_star)
         noise = float(sigma) * noise / noise.norm(dim=-1, keepdim=True).clamp_min(1e-6)
-        preds = specialists[1].decode(specialists[1].transition(z_b_star + noise))
-        acc = float((preds == targets_1).all(dim=-1).float().mean().item())
+        nl0, nl1 = specialists[1].decode_logits(specialists[1].transition(z1_star + noise))
+        acc = float(((nl0.argmax(-1) == targets_1[:, 0]) & (nl1.argmax(-1) == targets_1[:, 1])).float().mean().item())
         if acc >= 0.90:
-            tau = float(sigma)
+            tau_l = float(((nl0 - l0_s).norm(dim=-1) + (nl1 - l1_s).norm(dim=-1)).mean().item())
         else:
             break
 
-    e_t = 0.0
+    growth_r = min(1.5, max(1.02, err2 / max(err1, 1e-4)))
     pred_depth = 128
     for d in range(1, 129):
-        e_t = lip_l * e_t + local_eps
-        if e_t > tau:
+        if err1 * (growth_r ** (d - 1)) > tau_l:
             pred_depth = d
             break
 
     return {
-        "local_lipschitz_L": round(lip_l, 5),
-        "local_step_eps": round(local_eps, 5),
-        "receiver_read_tolerance": round(tau, 5),
+        "logit_err_1": round(err1, 4),
+        "logit_growth_r": round(growth_r, 4),
+        "receiver_logit_tau": round(tau_l, 4),
         "predicted_break_depth": float(pred_depth),
     }
 
@@ -772,7 +1052,7 @@ def measure_local_spectral_and_tolerance(
 @torch.no_grad()
 def evaluate_system(
     specialists: list[Specialist],
-    bridges: dict[tuple[int, int], NeuralBridge],
+    bridges: dict[tuple[int, int], Any],
     task: TwoRegisterTask,
     eval_depths: list[int],
     control: str,
@@ -803,7 +1083,7 @@ def evaluate_system(
             if step_idx > 0:
                 prev_op = op_seq[step_idx - 1]
                 bridge = bridges[(prev_op, op_id)]
-                if bridge.bridge_type == "symbolic_oracle" or control == "teacher_forced_cmp":
+                if getattr(bridge, "bridge_type", "") == "symbolic_oracle" or control == "teacher_forced_cmp":
                     decoded_prev = specialists[prev_op].decode(z)
                     z = spec.encode(decoded_prev)
                 else:
@@ -838,7 +1118,11 @@ def evaluate_system(
 
     rand_spec = Specialist(latent_dim=specialists[0].latent_dim).to(device)
     rand_spec.eval()
-    z_bypass = bridge_ab(z_a_base) if bridge_ab.bridge_type != "symbolic_oracle" else rand_spec.encode(inter_base)
+    z_bypass = (
+        bridge_ab(z_a_base)
+        if getattr(bridge_ab, "bridge_type", "") != "symbolic_oracle"
+        else rand_spec.encode(inter_base)
+    )
     bypass_pred = rand_spec.decode(rand_spec.transition(z_bypass))
     bypass_acc = float((bypass_pred == clean_out).all(dim=-1).float().mean().item())
 
@@ -861,7 +1145,7 @@ def main() -> None:
     parser.add_argument("--ckpt-dir", type=Path, default=Path("artifacts/checkpoints"))
     parser.add_argument("--out-dir", type=Path, default=Path("artifacts/metrics"))
     parser.add_argument("--spec-steps", type=int, default=800)
-    parser.add_argument("--bridge-steps", type=int, default=600)
+    parser.add_argument("--bridge-steps", type=int, default=500)
     args = parser.parse_args()
 
     lines = args.manifest.read_text(encoding="utf-8").splitlines()
@@ -943,22 +1227,37 @@ def main() -> None:
         if pair[0] < num_ops and pair[1] < num_ops:
             pairs_needed.add(pair)
 
-    bridges: dict[tuple[int, int], NeuralBridge] = {}
-    for op_a, op_b in sorted(pairs_needed):
-        set_deterministic_seed(cfg["seed"] * 100 + op_a * 10 + op_b)
-        bridge = NeuralBridge(bridge_type=cfg["bridge_type"], latent_dim=cfg["latent_dim"]).to(device)
-        fit_bridge(
-            bridge=bridge,
-            sender=specialists[op_a],
-            receiver=specialists[op_b],
+    bridges: dict[tuple[int, int], Any] = {}
+    contracts: list[ModuleContract] | None = None
+    contract_embs: tuple[nn.Embedding, nn.Embedding] | None = None
+
+    if cfg["bridge_type"] in ("ncc_contract", "ncc_hybrid_contract"):
+        contracts, contract_embs = fit_all_contracts(
+            specs=specialists,
             task=task,
-            op_a=op_a,
-            op_b=op_b,
             device=device,
             steps=args.bridge_steps,
+            hybrid=(cfg["bridge_type"] == "ncc_hybrid_contract"),
             obs_noise_std=obs_noise_std,
         )
-        bridges[(op_a, op_b)] = bridge
+        for op_a, op_b in sorted(pairs_needed):
+            bridges[(op_a, op_b)] = ContractPairAdapter(contracts[op_a], contracts[op_b])
+    else:
+        for op_a, op_b in sorted(pairs_needed):
+            set_deterministic_seed(cfg["seed"] * 100 + op_a * 10 + op_b)
+            bridge = NeuralBridge(bridge_type=cfg["bridge_type"], latent_dim=cfg["latent_dim"]).to(device)
+            fit_bridge(
+                bridge=bridge,
+                sender=specialists[op_a],
+                receiver=specialists[op_b],
+                task=task,
+                op_a=op_a,
+                op_b=op_b,
+                device=device,
+                steps=args.bridge_steps,
+                obs_noise_std=obs_noise_std,
+            )
+            bridges[(op_a, op_b)] = bridge
 
     eval_res = evaluate_system(
         specialists=specialists,
@@ -979,6 +1278,8 @@ def main() -> None:
             seed=cfg["seed"],
             entangled=entangled,
             device=device,
+            contracts=contracts,
+            contract_embs=contract_embs,
         )
         if num_ops >= 4
         else {"dag_diamond_acc": None, "zero_shot_replacement_acc": None}
@@ -1004,6 +1305,7 @@ def main() -> None:
         "priority": cfg["priority"],
         "control": cfg["control"],
         "entangled": entangled,
+        "latent_dim": cfg["latent_dim"],
         "obs_noise_std": obs_noise_std,
         "code_commit": get_git_commit(),
         "dataset_manifest_hash": cfg["dataset_manifest_hash"],

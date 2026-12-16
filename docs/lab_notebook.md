@@ -170,3 +170,9 @@
 | FV1_PERC_ORACLE | `symbolic_oracle` | `private_perceptual` | 3 | 1.000 | 1.000 | 1.000 [1.000, 1.000] | 1.000 [1.000, 1.000] | 1.000 | 1.000 | 128.0 | 1 |
 | FV1_PERC_RIDGE | `ridge` | `private_perceptual` | 3 | 0.987 | 0.866 | 0.406 [0.379, 0.461] | 0.132 [0.092, 0.182] | 0.134 | 1.000 | 2.0 | 256 |
 | FV1_PERC_SUBSPACE_IIT | `subspace_iit_consistency` | `private_perceptual` | 3 | 0.996 | 0.759 | 0.145 [0.133, 0.152] | 1.000 [1.000, 1.000] | 0.064 | 1.000 | 2.0 | 256 |
+# NCC / IPNI Experiment Summary (FV2_contracts_benchmark)
+
+- **Freeze violations detected:** 0
+
+| Exp ID | Bridge | Control | Seeds | d8 | d16 | Depth-32 Acc (95% CI) | IIA (95% CI) | DAG Acc | Zero-Shot Rep | Pred Break | Bytes |
+|---|---|---|---:|---:|---:|---|---|---:|---:|---:|---:|

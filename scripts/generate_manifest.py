@@ -165,7 +165,7 @@ def generate_entries(
         raise ValueError(f"Unsupported mode: {mode}")
 
     entries: list[dict[str, Any]] = []
-    default_entangled = mode == "field_v1"
+    default_entangled = mode in ("field_v1", "field_v2")
 
     for op_id, seed in itertools.product(range(num_ops), seeds):
         entries.append({
@@ -214,7 +214,7 @@ def generate_entries(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate NCC/IPNI experiment manifest.")
-    parser.add_argument("--mode", choices=["pilot", "pilot_b", "field_v1", "p0", "p0_p1", "ids", "all"], default="field_v1")
+    parser.add_argument("--mode", choices=["pilot", "pilot_b", "field_v1", "field_v2", "p0", "p0_p1", "ids", "all"], default="field_v1")
     parser.add_argument("--ids", nargs="*", default=[], help="Experiment IDs when --mode ids is used.")
     parser.add_argument("--seeds", nargs="*", type=int, default=[101, 202, 303])
     parser.add_argument("--num-ops", type=int, default=4)
