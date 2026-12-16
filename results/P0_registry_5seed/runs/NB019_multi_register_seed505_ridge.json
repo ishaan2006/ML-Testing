@@ -1,0 +1,54 @@
+{
+  "run_id": "NB019_multi_register_seed505_ridge",
+  "experiment_id": "NB019",
+  "priority": "P0",
+  "control": "none",
+  "code_commit": "6b34cd8",
+  "dataset_manifest_hash": "a8cc3bb765d01b5634b351dbd397fe7159cc8c8c210c2769185324d2a66cebeb",
+  "module_hashes_before": [
+    "371f01f7e77e6ca532aece6d721edd06bb81a08815f635969be9ce729c6f5492",
+    "e023ac990c429f98aa63d31a5f1a8f60876da8b45b982931348dfdf15de84bce",
+    "aca336e753878dbf3bab713f5777bd8a337b17c614f7f6caa4165202ab2987d1",
+    "d2c99cc3d59e70f1f3e4cab3fb430ffd84ce8f7e7df90f467dabc7a33e69419c"
+  ],
+  "module_hashes_after": [
+    "371f01f7e77e6ca532aece6d721edd06bb81a08815f635969be9ce729c6f5492",
+    "e023ac990c429f98aa63d31a5f1a8f60876da8b45b982931348dfdf15de84bce",
+    "aca336e753878dbf3bab713f5777bd8a337b17c614f7f6caa4165202ab2987d1",
+    "d2c99cc3d59e70f1f3e4cab3fb430ffd84ce8f7e7df90f467dabc7a33e69419c"
+  ],
+  "bridge_type": "ridge",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.5625,
+  "all_step_accuracy": 0.363281,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.953125,
+    "32": 0.5625,
+    "64": 0.109375,
+    "128": 0.05859375
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.93359375,
+    "32": 0.36328125,
+    "64": 0.01953125,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.097656,
+  "iia_r0": 0.125,
+  "iia_r1": 0.070312,
+  "non_descendant_preservation": 0.308594,
+  "bypass_shortcut_accuracy": 0.003906,
+  "message_bytes": 256,
+  "elapsed_seconds": 0.5375,
+  "peak_vram_bytes": 10620928
+}

@@ -1,0 +1,54 @@
+{
+  "run_id": "NB074_multi_register_seed101_ridge",
+  "experiment_id": "NB074",
+  "priority": "P0",
+  "control": "roundtrip_aba",
+  "code_commit": "6b34cd8",
+  "dataset_manifest_hash": "a8cc3bb765d01b5634b351dbd397fe7159cc8c8c210c2769185324d2a66cebeb",
+  "module_hashes_before": [
+    "57bade97e9c719e27e2361cec7db2004a1e55a8ad7383ad783b370fe0af24396",
+    "28f200d08ea498d44b79a13342fc54c891cc6db2216c0b1aa0afc91ae1a63224",
+    "ec97a2b04fe865856a617c6963376a02db26785a627ee5a4dfda4d7df68762c9",
+    "dce49ebbdbbb53131dfb24b82a50dd34ed924ae674564150b5dcfbe0030f28c0"
+  ],
+  "module_hashes_after": [
+    "57bade97e9c719e27e2361cec7db2004a1e55a8ad7383ad783b370fe0af24396",
+    "28f200d08ea498d44b79a13342fc54c891cc6db2216c0b1aa0afc91ae1a63224",
+    "ec97a2b04fe865856a617c6963376a02db26785a627ee5a4dfda4d7df68762c9",
+    "dce49ebbdbbb53131dfb24b82a50dd34ed924ae674564150b5dcfbe0030f28c0"
+  ],
+  "bridge_type": "ridge",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.523438,
+  "all_step_accuracy": 0.347656,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.95703125,
+    "32": 0.5234375,
+    "64": 0.08203125,
+    "128": 0.0546875
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.92578125,
+    "32": 0.34765625,
+    "64": 0.00390625,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.0625,
+  "iia_r0": 0.066406,
+  "iia_r1": 0.058594,
+  "non_descendant_preservation": 0.345703,
+  "bypass_shortcut_accuracy": 0.0,
+  "message_bytes": 256,
+  "elapsed_seconds": 0.4894,
+  "peak_vram_bytes": 10620928
+}

@@ -1,0 +1,54 @@
+{
+  "run_id": "NB006_multi_register_seed202_identity",
+  "experiment_id": "NB006",
+  "priority": "P0",
+  "control": "same_checkpoint",
+  "code_commit": "6b34cd8",
+  "dataset_manifest_hash": "a8cc3bb765d01b5634b351dbd397fe7159cc8c8c210c2769185324d2a66cebeb",
+  "module_hashes_before": [
+    "3c9ee8e9bc5b22d8b227f1fa17a02f7667100272bc728a1ca642008b3f061bea",
+    "3f8fc72cb5ad257f272be30ce06986c86eed5b052acf7309be256203ef77ebca",
+    "e3dfdf02cfdce0b00017c58db552c741a0ed4e46712df57c423134264d9e3386",
+    "009ec2c706e3b25c289477fa09a978118f594cdac17bed8c972c276130c12ff1"
+  ],
+  "module_hashes_after": [
+    "3c9ee8e9bc5b22d8b227f1fa17a02f7667100272bc728a1ca642008b3f061bea",
+    "3f8fc72cb5ad257f272be30ce06986c86eed5b052acf7309be256203ef77ebca",
+    "e3dfdf02cfdce0b00017c58db552c741a0ed4e46712df57c423134264d9e3386",
+    "009ec2c706e3b25c289477fa09a978118f594cdac17bed8c972c276130c12ff1"
+  ],
+  "bridge_type": "identity",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.007812,
+  "all_step_accuracy": 0.0,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 0.0078125,
+    "4": 0.0,
+    "8": 0.00390625,
+    "16": 0.0078125,
+    "32": 0.0078125,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 0.0078125,
+    "4": 0.0,
+    "8": 0.0,
+    "16": 0.0,
+    "32": 0.0,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.009766,
+  "iia_r0": 0.007812,
+  "iia_r1": 0.011719,
+  "non_descendant_preservation": 0.083984,
+  "bypass_shortcut_accuracy": 0.003906,
+  "message_bytes": 256,
+  "elapsed_seconds": 0.5925,
+  "peak_vram_bytes": 10454016
+}
