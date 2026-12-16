@@ -8,7 +8,11 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from ncc.utils.progress import ProgressBar
 
 
 def chunk_range(start: int, end: int, chunk_size: int) -> list[tuple[int, int]]:
@@ -71,6 +75,7 @@ def main() -> None:
     parser.add_argument("--time", type=str, default="01:30:00", help="Walltime per array task (max 04:00:00 on htc).")
     parser.add_argument("--chunk-size", type=int, default=500, help="Max tasks per SLURM job array.")
     parser.add_argument("--max-concurrent", type=int, default=8, help="Max concurrent GPUs per array.")
+    parser.add_argument("--watch", action="store_true", help="Display a live progress bar polling SLURM until all jobs finish.")
     args = parser.parse_args()
 
     rows = [json.loads(line) for line in args.manifest.read_text(encoding="utf-8").splitlines()]
@@ -80,12 +85,16 @@ def main() -> None:
     if args.local:
         env = os.environ.copy()
         env["PYTHONPATH"] = "src"
-        for idx in stage0_indices + stage1_indices:
+        all_indices = stage0_indices + stage1_indices
+        pbar = ProgressBar(len(all_indices), desc="Local Sweep")
+        for idx in all_indices:
             subprocess.run(
                 [sys.executable, "-m", "ncc.train.run", "--manifest", str(args.manifest), "--run-index", str(idx)],
                 env=env,
                 check=True,
             )
+            pbar.update(1, postfix=f"run={idx}")
+        pbar.close()
         return
 
     Path("logs").mkdir(exist_ok=True)
@@ -104,9 +113,10 @@ def main() -> None:
             account=args.account,
         )
 
+    s1_jobs: list[str] = []
     if stage1_indices:
         dep = ":".join(s0_jobs) if s0_jobs else None
-        submit_sbatch_chunks(
+        s1_jobs = submit_sbatch_chunks(
             manifest_path=args.manifest,
             start_idx=min(stage1_indices),
             end_idx=max(stage1_indices) + 1,
@@ -120,6 +130,26 @@ def main() -> None:
             dependency_job_id=dep,
         )
 
+
+    all_jobs = s0_jobs + s1_jobs
+    if args.watch and all_jobs:
+        total_tasks = len(stage0_indices) + len(stage1_indices)
+        pbar = ProgressBar(total_tasks, desc=f"SLURM {','.join(all_jobs)}")
+        prev_done = 0
+        while True:
+            out = subprocess.check_output(
+                ["sacct", "-j", ",".join(all_jobs), "-X", "--format=State", "--noheader"]
+            ).decode("utf-8")
+            states = [s.strip() for s in out.splitlines() if s.strip()]
+            done = sum(1 for s in states if s.startswith(("COMPLETED", "FAILED", "CANCELLED", "TIMEOUT")))
+            failed = sum(1 for s in states if s.startswith(("FAILED", "CANCELLED", "TIMEOUT")))
+            if done > prev_done:
+                pbar.update(done - prev_done, postfix=f"ok={done - failed} fail={failed}")
+                prev_done = done
+            if done >= total_tasks:
+                break
+            time.sleep(5)
+        pbar.close()
 
 if __name__ == "__main__":
     main()

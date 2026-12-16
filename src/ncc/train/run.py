@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from ncc.utils.progress import ProgressBar
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -162,7 +163,8 @@ def train_or_load_specialist(
     targets = task.apply_op(states, op_id)
 
     model.train()
-    for _ in range(steps):
+    pbar = ProgressBar(steps, desc=f"Spec op{op_id:02d} s{seed}")
+    for step in range(steps):
         z_in = model.encode(states)
         z_out = model.transition(z_in)
         l0, l1 = model.decode_logits(z_out)
@@ -170,6 +172,8 @@ def train_or_load_specialist(
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
+        pbar.update(1, postfix=f"loss={loss.item():.4f}")
+    pbar.close()
 
     frozen_hash = freeze_module(model)
     with torch.no_grad():
@@ -380,7 +384,8 @@ def fit_bridge(
     target_after_b = task.apply_op(inter_states, op_b)
 
     bridge.train()
-    for _ in range(steps):
+    pbar = ProgressBar(steps, desc=f"Bridge {bt} ({op_a}->{op_b})")
+    for step in range(steps):
         z_mapped = bridge(z_src)
         z_recv_out = receiver.transition(z_mapped)
         l0, l1 = receiver.decode_logits(z_recv_out)
@@ -442,6 +447,8 @@ def fit_bridge(
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
+        pbar.update(1, postfix=f"loss={loss.item():.4f}")
+    pbar.close()
     bridge.eval()
 
 
