@@ -1,0 +1,54 @@
+{
+  "run_id": "NB079_multi_register_seed303_denoising_projector",
+  "experiment_id": "NB079",
+  "priority": "P1",
+  "control": "none",
+  "code_commit": "d1d54e4",
+  "dataset_manifest_hash": "43f7c19bd932ae2c5b894bde64b77c00599f958a43ee0bee348be49ac1805960",
+  "module_hashes_before": [
+    "9c53f814faa86954578a4906894729f865e1ef9af538a6af55b9a36ca40038e8",
+    "b4a36120cbc76c20ef592b9a083d19b6b2ca4a5c4fb61f6457de3c76d1c4a398",
+    "4287d66cd9f3e6f15550d5d97201ecd1ac50f4e0ac6b62c7d87e35337bed5ed7",
+    "a996437fdbe004b625e7ed577a972abf4bddf517cceb9e62b3d7e352413683ff"
+  ],
+  "module_hashes_after": [
+    "9c53f814faa86954578a4906894729f865e1ef9af538a6af55b9a36ca40038e8",
+    "b4a36120cbc76c20ef592b9a083d19b6b2ca4a5c4fb61f6457de3c76d1c4a398",
+    "4287d66cd9f3e6f15550d5d97201ecd1ac50f4e0ac6b62c7d87e35337bed5ed7",
+    "a996437fdbe004b625e7ed577a972abf4bddf517cceb9e62b3d7e352413683ff"
+  ],
+  "bridge_type": "denoising_projector",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.082031,
+  "all_step_accuracy": 0.019531,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.97265625,
+    "16": 0.6015625,
+    "32": 0.08203125,
+    "64": 0.08203125,
+    "128": 0.08203125
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.96875,
+    "16": 0.515625,
+    "32": 0.01953125,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.179688,
+  "iia_r0": 0.199219,
+  "iia_r1": 0.160156,
+  "non_descendant_preservation": 0.416016,
+  "bypass_shortcut_accuracy": 0.0,
+  "message_bytes": 256,
+  "elapsed_seconds": 12.6816,
+  "peak_vram_bytes": 20530176
+}
