@@ -1,0 +1,63 @@
+{
+  "run_id": "FV2_ENT_NCC_HYBRID_multi_register_seed202_ncc_hybrid_contract",
+  "experiment_id": "FV2_ENT_NCC_HYBRID",
+  "priority": "P0",
+  "control": "entangled_basis",
+  "entangled": true,
+  "latent_dim": 64,
+  "obs_noise_std": 0.0,
+  "code_commit": "9e3d1c7",
+  "dataset_manifest_hash": "fdf2fb625deed5addb36255fc35bff86a4007e997c01c658528629a5f9f38322",
+  "module_hashes_before": [
+    "b895fcbdcc62f874e13bb01b7da28db0d190b62708298ccdb2f0d7f42fc12aaf",
+    "2e02e9a2ca438eae6d5c40eddbad1f7cfa5fa1277e968095b49d69248c47d451",
+    "9ea5c5f8e0eb917495b3510efdaf331d0399b5aae32f36a625b4a59abae16826",
+    "e5e15c1eeffd68fb132fea574f0d3e7d3bf0a180935546a5178f54c84f2e51f0"
+  ],
+  "module_hashes_after": [
+    "b895fcbdcc62f874e13bb01b7da28db0d190b62708298ccdb2f0d7f42fc12aaf",
+    "2e02e9a2ca438eae6d5c40eddbad1f7cfa5fa1277e968095b49d69248c47d451",
+    "9ea5c5f8e0eb917495b3510efdaf331d0399b5aae32f36a625b4a59abae16826",
+    "e5e15c1eeffd68fb132fea574f0d3e7d3bf0a180935546a5178f54c84f2e51f0"
+  ],
+  "bridge_type": "ncc_hybrid_contract",
+  "train_depth": 2,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.023438,
+  "all_step_accuracy": 0.003906,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 0.953125,
+    "4": 0.7109375,
+    "8": 0.42578125,
+    "16": 0.1875,
+    "32": 0.0234375,
+    "64": 0.01953125,
+    "128": 0.015625
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 0.953125,
+    "4": 0.69140625,
+    "8": 0.328125,
+    "16": 0.109375,
+    "32": 0.00390625,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.837891,
+  "iia_r0": 0.820312,
+  "iia_r1": 0.855469,
+  "non_descendant_preservation": 0.908203,
+  "bypass_shortcut_accuracy": 0.0,
+  "dag_diamond_acc": 0.765625,
+  "zero_shot_replacement_acc": 0.6171875,
+  "logit_err_1": 8.0217,
+  "logit_growth_r": 1.272,
+  "receiver_logit_tau": 11.0189,
+  "predicted_break_depth": 3.0,
+  "message_bytes": 33,
+  "elapsed_seconds": 19.5658,
+  "peak_vram_bytes": 22789632
+}

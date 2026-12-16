@@ -1,9 +1,8 @@
 experiment_id,bridge_type,control,n_seeds,depth8_mean,depth16_mean,depth32_mean,depth32_ci_lo,depth32_ci_hi,iia_mean,iia_ci_lo,iia_ci_hi,dag_diamond_mean,zero_shot_rep_mean,predicted_break_depth,message_bytes
-FV1_ENT_AFFINE_IIT,affine_iit_consistency,entangled_basis,3,0.9987,0.9167,0.3659,0.3281,0.4258,0.9987,0.9961,1.0,0.1589,1.0,2.0,256
-FV1_ENT_ORACLE,symbolic_oracle,entangled_basis,3,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,128.0,1
-FV1_ENT_RIDGE,ridge,entangled_basis,3,1.0,0.9596,0.5026,0.4609,0.5234,0.1315,0.0918,0.1816,0.1341,1.0,2.0,256
-FV1_ENT_SUBSPACE_IIT,subspace_iit_consistency,entangled_basis,3,1.0,0.8802,0.276,0.2305,0.3242,1.0,1.0,1.0,0.1016,1.0,2.3,256
-FV1_PERC_HYBRID,subspace_hybrid_residual,private_perceptual,3,0.4375,0.1628,0.0247,0.0195,0.0312,0.9967,0.9961,0.998,0.0651,0.7474,1.0,33
-FV1_PERC_ORACLE,symbolic_oracle,private_perceptual,3,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,128.0,1
-FV1_PERC_RIDGE,ridge,private_perceptual,3,0.987,0.8659,0.4062,0.3789,0.4609,0.1315,0.0918,0.1816,0.1341,1.0,2.0,256
-FV1_PERC_SUBSPACE_IIT,subspace_iit_consistency,private_perceptual,3,0.9961,0.7591,0.1445,0.1328,0.1523,1.0,1.0,1.0,0.0638,1.0,2.0,256
+FV2_ENT_NCC_CONTRACT,ncc_contract,entangled_basis,3,0.9974,0.9323,0.3932,0.3594,0.4492,1.0,1.0,1.0,1.0,1.0,6.0,256
+FV2_ENT_NCC_HYBRID,ncc_hybrid_contract,entangled_basis,3,0.431,0.1576,0.0234,0.0117,0.0352,0.8509,0.8379,0.8613,0.7578,0.6133,3.0,33
+FV2_ENT_ORACLE,symbolic_oracle,entangled_basis,3,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,128.0,1
+FV2_ENT_PAIR_RIDGE,ridge,entangled_basis,3,1.0,0.9596,0.5026,0.4609,0.5234,0.1315,0.0918,0.1816,0.1341,1.0,5.0,256
+FV2_ENT_PAIR_SUBSPACE,subspace_iit_consistency,entangled_basis,3,1.0,0.9115,0.2852,0.2305,0.3242,1.0,1.0,1.0,0.0938,1.0,5.0,256
+FV2_ENT_VQ16,discrete_vq_16,entangled_basis,3,0.0039,0.0065,0.0052,0.0,0.0078,0.0449,0.043,0.0469,0.0143,0.0091,1.0,1
+FV2_PERC_NCC_HYBRID,ncc_hybrid_contract,private_perceptual,3,0.4154,0.1549,0.0417,0.0352,0.0508,0.8568,0.8477,0.8711,0.7318,0.6055,3.0,33

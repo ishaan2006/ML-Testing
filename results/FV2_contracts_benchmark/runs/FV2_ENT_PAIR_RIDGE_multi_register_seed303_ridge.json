@@ -1,0 +1,63 @@
+{
+  "run_id": "FV2_ENT_PAIR_RIDGE_multi_register_seed303_ridge",
+  "experiment_id": "FV2_ENT_PAIR_RIDGE",
+  "priority": "P0",
+  "control": "entangled_basis",
+  "entangled": true,
+  "latent_dim": 64,
+  "obs_noise_std": 0.0,
+  "code_commit": "9e3d1c7",
+  "dataset_manifest_hash": "fdf2fb625deed5addb36255fc35bff86a4007e997c01c658528629a5f9f38322",
+  "module_hashes_before": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "module_hashes_after": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "bridge_type": "ridge",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.460938,
+  "all_step_accuracy": 0.304688,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.9609375,
+    "32": 0.4609375,
+    "64": 0.09375,
+    "128": 0.0703125
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 0.92578125,
+    "32": 0.3046875,
+    "64": 0.00390625,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.091797,
+  "iia_r0": 0.101562,
+  "iia_r1": 0.082031,
+  "non_descendant_preservation": 0.269531,
+  "bypass_shortcut_accuracy": 0.0,
+  "dag_diamond_acc": 0.09765625,
+  "zero_shot_replacement_acc": 1.0,
+  "logit_err_1": 5.6604,
+  "logit_growth_r": 1.207,
+  "receiver_logit_tau": 10.7671,
+  "predicted_break_depth": 5.0,
+  "message_bytes": 256,
+  "elapsed_seconds": 0.8448,
+  "peak_vram_bytes": 11048448
+}

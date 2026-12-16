@@ -1,0 +1,63 @@
+{
+  "run_id": "FV2_ENT_ORACLE_multi_register_seed202_symbolic_oracle",
+  "experiment_id": "FV2_ENT_ORACLE",
+  "priority": "P0",
+  "control": "entangled_basis",
+  "entangled": true,
+  "latent_dim": 64,
+  "obs_noise_std": 0.0,
+  "code_commit": "9e3d1c7",
+  "dataset_manifest_hash": "fdf2fb625deed5addb36255fc35bff86a4007e997c01c658528629a5f9f38322",
+  "module_hashes_before": [
+    "b895fcbdcc62f874e13bb01b7da28db0d190b62708298ccdb2f0d7f42fc12aaf",
+    "2e02e9a2ca438eae6d5c40eddbad1f7cfa5fa1277e968095b49d69248c47d451",
+    "9ea5c5f8e0eb917495b3510efdaf331d0399b5aae32f36a625b4a59abae16826",
+    "e5e15c1eeffd68fb132fea574f0d3e7d3bf0a180935546a5178f54c84f2e51f0"
+  ],
+  "module_hashes_after": [
+    "b895fcbdcc62f874e13bb01b7da28db0d190b62708298ccdb2f0d7f42fc12aaf",
+    "2e02e9a2ca438eae6d5c40eddbad1f7cfa5fa1277e968095b49d69248c47d451",
+    "9ea5c5f8e0eb917495b3510efdaf331d0399b5aae32f36a625b4a59abae16826",
+    "e5e15c1eeffd68fb132fea574f0d3e7d3bf0a180935546a5178f54c84f2e51f0"
+  ],
+  "bridge_type": "symbolic_oracle",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 1.0,
+  "all_step_accuracy": 1.0,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 1.0,
+    "32": 1.0,
+    "64": 1.0,
+    "128": 1.0
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 1.0,
+    "16": 1.0,
+    "32": 1.0,
+    "64": 1.0,
+    "128": 1.0
+  },
+  "interchange_accuracy": 1.0,
+  "iia_r0": 1.0,
+  "iia_r1": 1.0,
+  "non_descendant_preservation": 1.0,
+  "bypass_shortcut_accuracy": 0.015625,
+  "dag_diamond_acc": 1.0,
+  "zero_shot_replacement_acc": 1.0,
+  "logit_err_1": 0.0,
+  "logit_growth_r": 1.0,
+  "receiver_logit_tau": 999.0,
+  "predicted_break_depth": 128.0,
+  "message_bytes": 1,
+  "elapsed_seconds": 1.0279,
+  "peak_vram_bytes": 10775040
+}

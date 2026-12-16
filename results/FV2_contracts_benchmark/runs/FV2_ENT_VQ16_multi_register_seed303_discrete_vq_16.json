@@ -1,0 +1,63 @@
+{
+  "run_id": "FV2_ENT_VQ16_multi_register_seed303_discrete_vq_16",
+  "experiment_id": "FV2_ENT_VQ16",
+  "priority": "P0",
+  "control": "entangled_basis",
+  "entangled": true,
+  "latent_dim": 64,
+  "obs_noise_std": 0.0,
+  "code_commit": "9e3d1c7",
+  "dataset_manifest_hash": "fdf2fb625deed5addb36255fc35bff86a4007e997c01c658528629a5f9f38322",
+  "module_hashes_before": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "module_hashes_after": [
+    "ddf0e4c4c5fb51ecbd66107680ea69157a617aa43c01c43ef806ef7a87561051",
+    "95c856a97d64af16e3ddce0204525c3c6efca8b17e8fd348b6e295aae51586c2",
+    "ad5224b553ca640b1f386e4a595f547950846f6f2d689e7bc01eb7779650f885",
+    "85986b9f34a3df4546a2c2707964cfcf7cabcbc40ab00017a96149eb9458ea46"
+  ],
+  "bridge_type": "discrete_vq_16",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.007812,
+  "all_step_accuracy": 0.0,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 0.05859375,
+    "4": 0.0078125,
+    "8": 0.0,
+    "16": 0.01171875,
+    "32": 0.0078125,
+    "64": 0.00390625,
+    "128": 0.00390625
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 0.05859375,
+    "4": 0.0,
+    "8": 0.0,
+    "16": 0.0,
+    "32": 0.0,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 0.046875,
+  "iia_r0": 0.046875,
+  "iia_r1": 0.046875,
+  "non_descendant_preservation": 0.285156,
+  "bypass_shortcut_accuracy": 0.007812,
+  "dag_diamond_acc": 0.01171875,
+  "zero_shot_replacement_acc": 0.0078125,
+  "logit_err_1": 30.2693,
+  "logit_growth_r": 1.1773,
+  "receiver_logit_tau": 10.8665,
+  "predicted_break_depth": 1.0,
+  "message_bytes": 1,
+  "elapsed_seconds": 23.2798,
+  "peak_vram_bytes": 20787712
+}

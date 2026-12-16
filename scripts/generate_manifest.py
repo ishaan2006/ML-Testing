@@ -152,6 +152,16 @@ def generate_entries(
             {"id": "FV1_PERC_SUBSPACE_IIT", "priority": "P0", "section": "12", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "private_perceptual", "entangled": True},
             {"id": "FV1_PERC_HYBRID", "priority": "P0", "section": "12", "bridge": "subspace_hybrid_residual", "train_depth": 2, "control": "private_perceptual", "entangled": True},
         ]
+    elif mode == "field_v2":
+        selected = [
+            {"id": "FV2_ENT_ORACLE", "priority": "P0", "section": "13", "bridge": "symbolic_oracle", "train_depth": 1, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_ENT_VQ16", "priority": "P0", "section": "13", "bridge": "discrete_vq_16", "train_depth": 1, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_ENT_PAIR_RIDGE", "priority": "P0", "section": "13", "bridge": "ridge", "train_depth": 1, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_ENT_PAIR_SUBSPACE", "priority": "P0", "section": "13", "bridge": "subspace_iit_consistency", "train_depth": 2, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_ENT_NCC_CONTRACT", "priority": "P0", "section": "13", "bridge": "ncc_contract", "train_depth": 2, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_ENT_NCC_HYBRID", "priority": "P0", "section": "13", "bridge": "ncc_hybrid_contract", "train_depth": 2, "control": "entangled_basis", "entangled": True},
+            {"id": "FV2_PERC_NCC_HYBRID", "priority": "P0", "section": "13", "bridge": "ncc_hybrid_contract", "train_depth": 2, "control": "private_perceptual", "entangled": True},
+        ]
     elif mode == "p0":
         selected = [e for e in registry if e["priority"] == "P0"]
     elif mode == "p0_p1":
