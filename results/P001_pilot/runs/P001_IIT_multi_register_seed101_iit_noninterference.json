@@ -1,0 +1,52 @@
+{
+  "run_id": "P001_IIT_multi_register_seed101_iit_noninterference",
+  "experiment_id": "P001_IIT",
+  "priority": "P0",
+  "control": "none",
+  "code_commit": "untracked",
+  "dataset_manifest_hash": "b39cade9f3b9578802278745f5a7b04a876e49a2a5c3132728a8dfc6bacaa584",
+  "module_hashes_before": [
+    "57bade97e9c719e27e2361cec7db2004a1e55a8ad7383ad783b370fe0af24396",
+    "28f200d08ea498d44b79a13342fc54c891cc6db2216c0b1aa0afc91ae1a63224",
+    "ec97a2b04fe865856a617c6963376a02db26785a627ee5a4dfda4d7df68762c9",
+    "dce49ebbdbbb53131dfb24b82a50dd34ed924ae674564150b5dcfbe0030f28c0"
+  ],
+  "module_hashes_after": [
+    "57bade97e9c719e27e2361cec7db2004a1e55a8ad7383ad783b370fe0af24396",
+    "28f200d08ea498d44b79a13342fc54c891cc6db2216c0b1aa0afc91ae1a63224",
+    "ec97a2b04fe865856a617c6963376a02db26785a627ee5a4dfda4d7df68762c9",
+    "dce49ebbdbbb53131dfb24b82a50dd34ed924ae674564150b5dcfbe0030f28c0"
+  ],
+  "bridge_type": "iit_noninterference",
+  "train_depth": 1,
+  "test_depth": 32,
+  "atomic_accuracy": 1.0,
+  "final_accuracy": 0.105469,
+  "all_step_accuracy": 0.019531,
+  "depth_curve_final": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.953125,
+    "16": 0.50390625,
+    "32": 0.10546875,
+    "64": 0.0703125,
+    "128": 0.0703125
+  },
+  "depth_curve_all_step": {
+    "1": 1.0,
+    "2": 1.0,
+    "4": 1.0,
+    "8": 0.9375,
+    "16": 0.41796875,
+    "32": 0.01953125,
+    "64": 0.0,
+    "128": 0.0
+  },
+  "interchange_accuracy": 1.0,
+  "non_descendant_preservation": 1.0,
+  "bypass_shortcut_accuracy": 0.003906,
+  "message_bytes": 256,
+  "elapsed_seconds": 8.6939,
+  "peak_vram_bytes": 19976704
+}

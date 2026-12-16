@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ncc-ipni"
+version = "0.1.0"
+description = "Causally Composable Neural Interfaces experimental harness"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "torch>=2.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

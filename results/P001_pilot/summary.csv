@@ -1,0 +1,7 @@
+experiment_id,bridge_type,control,n_seeds,depth1_mean,depth32_mean,depth32_ci_lo,depth32_ci_hi,iia_mean,iia_ci_lo,iia_ci_hi,non_desc_mean,bypass_acc_mean,message_bytes
+P001_FUNC,functional_stitch,none,3,1.0,0.0013,0.0,0.0039,0.1706,0.1328,0.2344,0.4062,0.0,256
+P001_IIT,iit_noninterference,none,3,1.0,0.0859,0.0664,0.1055,1.0,1.0,1.0,1.0,0.0026,256
+P001_ORACLE,symbolic_oracle,none,3,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,0.0052,1
+P001_PROCRUSTES,procrustes,none,3,1.0,0.0091,0.0,0.0195,0.1927,0.1094,0.2539,0.4609,0.0,256
+P001_RIDGE,ridge,none,3,1.0,0.5026,0.4609,0.5234,0.0781,0.0664,0.0859,0.2995,0.0,256
+P001_UNALIGNED,identity,independent_seed,3,1.0,0.0039,0.0,0.0078,0.0026,0.0,0.0078,0.0404,0.0039,256
